@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DaeshinmanApp</string>
+    <string name="order_alert_channel_id">order_alerts</string>
+</resources>
