@@ -36,6 +36,8 @@ local.properties
 !debug.keystore
 .kotlin/
 android/keystore.properties
+android/app/google-services.json
+ios/DaeshinmanApp/GoogleService-Info.plist
 
 # node.js
 #
