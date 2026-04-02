@@ -1,0 +1,36 @@
+{
+  "name": "daeshinman-mobile-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:web": "python -m http.server 3000 --directory www",
+    "dev:web:node": "npx http-server www -p 3000 -c-1",
+    "cap:sync": "npx cap sync",
+    "cap:sync:dev": "set CAP_DEV_SERVER=1&& npx cap sync",
+    "cap:add:android": "npx cap add android",
+    "cap:add:ios": "npx cap add ios",
+    "cap:open:android": "npx cap open android",
+    "cap:open:ios": "npx cap open ios",
+    "cap:copy": "npx cap copy",
+    "dev:tunnel": "npx lt --port 3000"
+  },
+  "keywords": [],
+  "author": "Ogrima",
+  "license": "UNLICENSED",
+  "description": "Capacitor shell for the Daeshinman mobile app",
+  "dependencies": {
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.4",
+    "@capacitor/core": "^7.6.0",
+    "@capacitor/device": "^7.0.4",
+    "@capacitor/network": "^7.0.4",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.5"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.6.0",
+    "@capacitor/cli": "^7.6.0",
+    "@capacitor/ios": "^7.6.0",
+    "localtunnel": "^2.0.2"
+  }
+}

@@ -1,0 +1,3348 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1B3A6B">
+  <title>해죠</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --orange:   #FF5F2E;
+      --org-lt:   #FFF3EF;
+      --org-mid:  #FFE0D4;
+      --bg:       #F5F7FA;
+      --surface:  #FFFFFF;
+      --dark:     #1C1C2E;
+      --dark2:    #2A2A3E;
+      --text-1:   #1A1A1A;
+      --text-2:   #555555;
+      --text-3:   #AAAAAA;
+      --border:   #EBEBEB;
+      --success:  #12B76A;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+    html,body{height:100%;width:100%;overflow:hidden;
+      font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+      background:var(--bg);color:var(--text-1);-webkit-font-smoothing:antialiased;}
+
+    /* ── SCREENS ── */
+    #app{position:fixed;inset:0;overflow:hidden;}
+    .screen{position:absolute;inset:0;display:flex;flex-direction:column;
+      opacity:0;transform:translateX(20px);
+      transition:opacity .2s ease,transform .2s ease;pointer-events:none;}
+    .screen.active{opacity:1;transform:none;pointer-events:all;}
+    .screen.exit{opacity:0;transform:translateX(-20px);}
+    .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+    .scroll::-webkit-scrollbar{display:none;}
+
+    /* ── BOTTOM NAV ── */
+    #bnav{position:fixed;left:14px;right:14px;
+      bottom:max(calc(var(--safe-bot) + 10px), 10px);
+      height:72px;display:none;align-items:center;
+      background:rgba(255,255,255,.97);
+      border:1px solid rgba(15,23,42,.08);
+      border-radius:26px;padding:0 8px;z-index:220;
+      box-shadow:0 14px 34px rgba(15,23,42,.16),0 3px 10px rgba(15,23,42,.08);
+      backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+    .ni{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:4px;background:none;border:none;border-radius:18px;cursor:pointer;
+      color:#98A2B3;font-size:10px;font-weight:700;transition:all .15s;}
+    .ni svg{width:21px;height:21px;stroke-width:2.2;transition:transform .15s;}
+    .ni.on{color:#111827;background:rgba(17,24,39,.06);}
+    .ni.on svg{transform:translateY(-1px);}
+    .ni:active{transform:scale(.98);}
+    .ni-main{color:#111827;font-weight:800;}
+    .ni-main svg{width:18px;height:18px;padding:8px;border-radius:999px;
+      background:var(--orange);color:#fff;box-sizing:content-box;
+      box-shadow:0 6px 16px rgba(255,95,46,.35);}
+    .ni-main.on{background:transparent;color:#111827;}
+    /* ── FAB ── */
+    #fab{position:fixed;right:16px;bottom:calc(88px + var(--safe-bot) + 10px);
+      background:var(--orange);color:#fff;border:none;cursor:pointer;z-index:201;
+      padding:0 20px;height:48px;border-radius:24px;
+      display:none;align-items:center;gap:6px;
+      font-size:15px;font-weight:700;
+      box-shadow:0 4px 16px rgba(255,95,46,.4);
+      transition:transform .15s,box-shadow .15s;}
+    #fab:active{transform:scale(.96);box-shadow:0 2px 8px rgba(255,95,46,.3);}
+    #fab svg{width:18px;height:18px;}
+
+    /* ── TOAST ── */
+    #toast{position:fixed;bottom:calc(72px + var(--safe-bot) + 8px);
+      left:50%;transform:translateX(-50%) translateY(12px);
+      background:rgba(26,26,26,.92);color:#fff;padding:10px 20px;
+      border-radius:8px;font-size:13px;font-weight:600;
+      white-space:nowrap;opacity:0;transition:opacity .2s,transform .2s;
+      z-index:300;pointer-events:none;}
+    #toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+
+    /* ── HEADER ── */
+    .hdr{background:#1B3A6B;border-bottom:none;
+      display:flex;align-items:center;padding:0 16px;
+      padding-top:var(--safe-top);min-height:calc(var(--safe-top) + 54px);
+      flex-shrink:0;gap:8px;}
+    .hdr-logo{height:32px;width:auto;object-fit:contain;display:block;
+      border-radius:6px;background:#fff;padding:3px 8px;}
+    .hdr-title{font-size:18px;font-weight:800;color:#fff;flex:1;letter-spacing:-.3px;}
+    .hdr-icon{width:38px;height:38px;border:none;background:none;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;border-radius:50%;
+      color:rgba(255,255,255,.85);transition:background .15s;}
+    .hdr-icon:active{background:rgba(255,255,255,.15);}
+    .back-btn{width:38px;height:38px;border:none;background:none;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+      margin-left:-8px;color:#fff;}
+
+    /* ── SECTION ── */
+    .sec{background:var(--surface);margin-bottom:8px;padding:20px 16px;}
+    .sec-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+    .sec-title{font-size:16px;font-weight:800;color:var(--text-1);}
+    .sec-more{font-size:13px;color:var(--text-3);cursor:pointer;
+      display:flex;align-items:center;gap:2px;}
+
+    /* ── BUTTONS ── */
+    .btn{display:flex;align-items:center;justify-content:center;gap:6px;
+      border:none;cursor:pointer;font-weight:700;border-radius:8px;
+      transition:opacity .15s,transform .1s;font-family:inherit;}
+    .btn:active{opacity:.8;transform:scale(.98);}
+    .btn-orange{background:var(--orange);color:#fff;height:50px;font-size:15px;width:100%;}
+    .btn-black{background:var(--text-1);color:#fff;height:50px;font-size:15px;width:100%;}
+    .btn-outline{background:var(--surface);color:var(--text-1);height:44px;font-size:14px;
+      width:100%;border:1.5px solid var(--border);}
+    .btn-orange-sm{background:var(--orange);color:#fff;height:36px;padding:0 16px;
+      font-size:13px;border-radius:18px;}
+
+    /* ── FORM ── */
+    .form-sec{background:var(--surface);margin-bottom:8px;}
+    .form-sec-title{font-size:12px;font-weight:700;color:var(--text-3);
+      padding:16px 16px 8px;letter-spacing:.3px;text-transform:uppercase;}
+    .field{padding:0 16px 16px;}
+    .field-label{font-size:13px;font-weight:600;color:var(--text-2);margin-bottom:6px;display:block;}
+    .field-req{color:var(--orange);margin-left:2px;}
+    .field-input{width:100%;height:50px;padding:0 14px;border:1.5px solid var(--border);
+      border-radius:10px;font-size:15px;color:var(--text-1);background:var(--surface);
+      outline:none;transition:border-color .15s;font-family:inherit;}
+    .field-input:focus{border-color:var(--orange);}
+    .field-input::placeholder{color:var(--text-3);}
+    textarea.field-input{height:auto;min-height:96px;padding:14px;resize:none;line-height:1.6;}
+    .field-divider{height:1px;background:var(--border);margin:0 16px;}
+
+    /* budget */
+    .budget-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+    .bopt{height:42px;border:1.5px solid var(--border);border-radius:8px;
+      background:var(--surface);font-size:13px;font-weight:600;
+      color:var(--text-2);cursor:pointer;transition:all .15s;font-family:inherit;}
+    .bopt.on{border-color:var(--orange);background:var(--org-lt);color:var(--orange);}
+
+    /* form bottom */
+    .form-foot{background:var(--surface);padding:12px 16px calc(var(--safe-bot) + 12px);
+      border-top:1px solid var(--border);flex-shrink:0;}
+    .btn-orange.loading{opacity:.7;pointer-events:none;}
+    .spin{width:18px;height:18px;border:2px solid rgba(255,255,255,.4);
+      border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    /* ── BADGE / STATUS ── */
+    .badge{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;
+      border-radius:999px;font-size:11px;font-weight:700;}
+    .badge-pend{background:#FFF3EF;color:#FF5F2E;}
+    .badge-prog{background:#EEF3FF;color:#3D6FEC;}
+    .badge-live{background:#EAFBF4;color:#078C5B;}
+    .badge-done{background:#ECFDF5;color:#0D7A4E;}
+    .badge-cancel{background:#FEE2E2;color:#B91C1C;}
+
+    /* ── EMPTY STATE ── */
+    .empty{padding:56px 32px;text-align:center;
+      display:flex;flex-direction:column;align-items:center;gap:12px;}
+    .empty-icon{width:64px;height:64px;border-radius:20px;
+      background:var(--org-lt);color:var(--orange);
+      display:flex;align-items:center;justify-content:center;font-size:28px;}
+    .empty h3{font-size:17px;font-weight:700;color:var(--text-1);}
+    .empty p{font-size:14px;color:var(--text-2);line-height:1.6;}
+
+    /* ══════════════════════════════════════
+       SCREEN: LOGIN
+       ══════════════════════════════════════ */
+    #s-login{background:#fff;}
+    .login-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;
+      padding:calc(var(--safe-top) + 40px) 32px 48px;}
+    .login-logo{display:flex;justify-content:center;margin-bottom:48px;}
+    .login-logo img{width:100%;max-width:320px;height:auto;border-radius:0;
+      background:none;padding:0;display:block;}
+    .login-sub{font-size:15px;color:var(--text-2);text-align:center;
+      line-height:1.7;margin-bottom:48px;}
+    .btn-kakao{background:#FEE500;color:#191919;height:54px;font-size:16px;font-weight:700;
+      width:100%;display:flex;align-items:center;justify-content:center;gap:10px;
+      border:none;border-radius:14px;cursor:pointer;transition:opacity .15s;font-family:inherit;}
+    .btn-kakao:active{opacity:.85;}
+    .login-skip{margin-top:18px;text-align:center;font-size:13px;
+      color:var(--text-3);padding:12px;cursor:pointer;}
+
+    /* ── CHIP ── */
+    .chip{display:inline-flex;align-items:center;padding:6px 14px;
+      border-radius:999px;border:1.5px solid var(--border);
+      font-size:13px;font-weight:600;color:var(--text-2);
+      cursor:pointer;transition:all .15s;white-space:nowrap;}
+    .chip.on{border-color:var(--orange);background:var(--org-lt);color:var(--orange);}
+
+    /* ══════════════════════════════════════
+       SCREEN: ONBOARDING
+       ══════════════════════════════════════ */
+    #s-ob{background:linear-gradient(160deg,#0D1120 0%,#1C1C2E 60%,#262640 100%);}
+    .ob-wrap{flex:1;display:flex;flex-direction:column;justify-content:flex-end;
+      padding:calc(var(--safe-top) + 32px) 24px 32px;}
+    .ob-tag{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;
+      background:rgba(255,95,46,.18);color:#FF8C6A;border-radius:999px;
+      font-size:12px;font-weight:800;letter-spacing:.4px;margin-bottom:24px;}
+    .ob-wrap h1{font-size:38px;font-weight:900;color:#fff;line-height:1.2;
+      letter-spacing:-1px;margin-bottom:12px;}
+    .ob-wrap>p{font-size:15px;color:rgba(255,255,255,.55);line-height:1.65;margin-bottom:32px;}
+    .ob-feats{display:flex;flex-direction:column;gap:10px;margin-bottom:36px;}
+    .ob-feat{display:flex;align-items:center;gap:14px;
+      background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+      border-radius:14px;padding:14px;}
+    .ob-fi{width:44px;height:44px;border-radius:12px;
+      background:rgba(255,95,46,.25);color:#FF8C6A;
+      display:flex;align-items:center;justify-content:center;
+      font-size:20px;flex-shrink:0;}
+    .ob-ft b{display:block;font-size:14px;font-weight:700;color:#fff;margin-bottom:2px;}
+    .ob-ft span{font-size:12px;color:rgba(255,255,255,.45);}
+    .ob-wrap .btn-orange{border-radius:14px;height:56px;font-size:17px;}
+
+    /* ══════════════════════════════════════
+       SCREEN: HOME
+       ══════════════════════════════════════ */
+    #s-home{background:var(--bg);}
+    #s-home.has-nav .scroll{padding-bottom:calc(108px + var(--safe-bot));}
+    .home-topbar{
+      height:calc(var(--safe-top) + 12px);
+      background:#1B3A6B;
+      flex:0 0 auto;
+    }
+
+    /* hero card */
+    .hero-card{background:linear-gradient(140deg,#141425 0%,#1C1C2E 60%,#252540 100%);
+      margin:12px;border-radius:18px;padding:22px 20px;overflow:hidden;position:relative;}
+    .hero-card::after{content:'';position:absolute;right:-40px;top:-40px;
+      width:140px;height:140px;border-radius:50%;
+      background:rgba(255,95,46,.15);filter:blur(2px);}
+    .hero-badge{display:inline-block;padding:4px 12px;border-radius:999px;
+      background:rgba(255,95,46,.2);color:#FF8C6A;
+      font-size:11px;font-weight:800;letter-spacing:.4px;margin-bottom:14px;}
+    .hero-card h2{font-size:22px;font-weight:800;color:#fff;line-height:1.3;
+      letter-spacing:-.4px;margin-bottom:6px;}
+    .hero-card>p{font-size:13px;color:rgba(255,255,255,.5);margin-bottom:18px;}
+    .hero-stats{display:flex;gap:0;margin-bottom:18px;}
+    .h-stat{flex:1;text-align:center;border-right:1px solid rgba(255,255,255,.1);}
+    .h-stat:first-child{text-align:left;}
+    .h-stat:last-child{border-right:none;}
+    .h-stat-n{font-size:22px;font-weight:800;color:#fff;}
+    .h-stat-l{font-size:11px;color:rgba(255,255,255,.45);margin-top:2px;}
+    .hero-btn{display:inline-flex;align-items:center;gap:6px;
+      background:var(--orange);color:#fff;padding:0 20px;height:42px;
+      border-radius:10px;font-size:14px;font-weight:700;border:none;cursor:pointer;}
+    .hero-btn:active{opacity:.85;}
+
+    /* quick actions */
+    .qa-wrap{background:var(--surface);margin-bottom:8px;padding:16px;}
+    .qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .qa{background:var(--bg);border-radius:12px;padding:16px 14px;cursor:pointer;
+      border:1.5px solid var(--border);transition:background .15s;}
+    .qa:active{background:#EAEDF2;}
+    .qa-ic{width:40px;height:40px;border-radius:10px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:18px;margin-bottom:10px;}
+    .qa h3{font-size:14px;font-weight:700;color:var(--text-1);margin-bottom:3px;}
+    .qa p{font-size:12px;color:var(--text-3);}
+
+    /* service list */
+    .svc-item{display:flex;align-items:center;gap:10px;
+      padding:13px 16px;border-bottom:1px solid var(--border);}
+    .svc-item:last-child{border-bottom:none;}
+    .svc-dot{width:7px;height:7px;border-radius:50%;background:var(--orange);flex-shrink:0;}
+    .svc-item span{font-size:14px;color:var(--text-2);}
+
+    /* recent request item */
+    .rq-item{display:flex;align-items:center;gap:12px;
+      padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer;}
+    .rq-item:last-child{border-bottom:none;}
+    .rq-item:active{background:var(--bg);}
+    .rq-ic{width:42px;height:42px;border-radius:12px;background:var(--org-lt);
+      color:var(--orange);display:flex;align-items:center;justify-content:center;
+      font-size:18px;flex-shrink:0;}
+    .rq-info{flex:1;min-width:0;}
+    .rq-iss{font-size:14px;font-weight:700;color:var(--text-1);margin-bottom:3px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .rq-meta{font-size:12px;color:var(--text-3);}
+
+    /* ══════════════════════════════════════
+       SCREEN: REQUEST
+       ══════════════════════════════════════ */
+    #s-req{background:var(--bg);} 
+    #s-req.has-nav .scroll{padding-bottom:calc(108px + var(--safe-bot));}
+    #s-req .form-foot{padding-bottom:calc(var(--safe-bot) + 92px);} 
+    .req-scroll{padding-bottom:16px;}
+
+    /* success */
+    .req-ok{display:flex;flex-direction:column;align-items:center;
+      justify-content:center;gap:16px;padding:64px 32px;text-align:center;}
+    .ok-ic{width:72px;height:72px;border-radius:50%;
+      background:#ECFDF5;color:var(--success);
+      display:flex;align-items:center;justify-content:center;}
+    .req-ok h2{font-size:22px;font-weight:800;}
+    .req-ok p{font-size:14px;color:var(--text-2);line-height:1.65;}
+    .req-ok-btns{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:8px;}
+
+    /* ══════════════════════════════════════
+       SCREEN: MY REQUESTS
+       ══════════════════════════════════════ */
+    #s-myr{background:var(--bg);}
+    #s-myr.has-nav .scroll{padding-bottom:calc(108px + var(--safe-bot));}
+    .filter-bar{background:var(--surface);padding:12px 16px 0;
+      display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid var(--border);}
+    .filter-bar::-webkit-scrollbar{display:none;}
+
+    /* request detail card */
+    .myr-card{background:var(--surface);margin:8px 12px 0;border-radius:14px;
+      padding:16px;border:1.5px solid var(--border);}
+    .myr-card:last-child{margin-bottom:8px;}
+    .myr-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px;}
+    .myr-iss{font-size:15px;font-weight:700;color:var(--text-1);flex:1;}
+    .myr-meta{display:flex;flex-wrap:wrap;gap:12px;margin-top:2px;}
+    .myr-m{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-3);}
+    .myr-m svg{width:12px;height:12px;flex-shrink:0;}
+    .myr-foot{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);
+      display:flex;align-items:center;justify-content:space-between;}
+    .myr-id{font-size:12px;color:var(--text-3);}
+    .myr-bdg{font-size:12px;font-weight:700;color:var(--orange);}
+    .myr-live-wrap{padding:10px 12px 0;background:var(--bg);}
+    .myr-live{
+      background:#fff;border:1.5px solid var(--border);border-radius:14px;
+      padding:14px 14px 12px;
+    }
+    .myr-live.finding{background:linear-gradient(135deg,#FFF8EF,#FFFFFF);}
+    .myr-live-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
+    .myr-live-title{font-size:15px;font-weight:800;color:var(--text-1);}
+    .myr-live-sub{font-size:12px;color:var(--text-3);line-height:1.55;}
+    .myr-live-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+    .myr-live-tag{
+      font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;
+      background:#F6F7F8;color:#3E4A59;
+    }
+    .myr-live-line{
+      margin-top:10px;height:8px;border-radius:999px;background:#F1F3F5;overflow:hidden;
+    }
+    .myr-live-bar{
+      height:100%;border-radius:999px;background:linear-gradient(90deg,#FF8C42,#FF5F2E);
+      width:18%;animation:myrSweep 1.6s ease-in-out infinite alternate;
+    }
+    @keyframes myrSweep{from{transform:translateX(0);}to{transform:translateX(140%);}}
+    .myr-live-btn{margin-top:10px;height:38px;border-radius:10px;font-size:13px;}
+    .myr-live-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;}
+    .myr-live-actions .btn{height:40px;border-radius:10px;font-size:12px;padding:0 8px;}
+
+
+        /* ══════════════════════════════════════
+       SCREEN: COMMUNITY
+       ══════════════════════════════════════ */
+    #s-com{background:#F6F7FA;}
+    #s-com.has-nav .com-feed-scroll{padding-bottom:calc(190px + var(--safe-bot));}
+    #s-com .hdr{background:#fff;border-bottom:1px solid #ECEFF3;}
+    #s-com .hdr-title{color:#1F2937;font-size:18px;}
+    #s-com .hdr-icon{color:#6B7280;}
+    .com-wrap{position:relative;flex:1;overflow:hidden;display:flex;min-height:0;}
+    .com-top-strip{background:#fff;border-bottom:1px solid #EEF1F5;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;}
+    .com-sort{font-size:14px;font-weight:800;color:#1F2937;}
+    .com-myprof{font-size:13px;font-weight:700;color:#6B7280;}
+    .com-main{display:flex;flex-direction:column;flex:1;min-height:0;}
+.com-feed-scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 0 calc(150px + var(--safe-bot));}
+    .com-feed{display:flex;flex-direction:column;gap:8px;}
+    .com-card{background:#fff;border-bottom:1px solid #EEF1F5;padding:14px 14px 12px;}
+    .com-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+    .com-author{display:flex;align-items:center;gap:10px;min-width:0;}
+    .com-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;flex-shrink:0;}
+    .com-author-name{font-size:15px;font-weight:800;color:#1F2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .com-author-sub{font-size:12px;color:#9CA3AF;margin-top:2px;}
+    .com-follow{border:none;background:none;color:#3D6FEC;font-size:16px;font-weight:800;cursor:pointer;padding:0 4px;}
+    .com-title{font-size:17px;font-weight:800;color:#111827;line-height:1.4;margin-top:12px;}
+    .com-body{font-size:15px;color:#374151;line-height:1.65;margin-top:8px;white-space:pre-wrap;word-break:break-word;}
+    .com-tagline{font-size:12px;color:#9CA3AF;margin-top:8px;}
+    .com-actions{display:flex;align-items:center;justify-content:space-between;margin-top:12px;}
+    .com-action-left{display:flex;align-items:center;gap:16px;}
+    .com-ico{display:inline-flex;align-items:center;gap:4px;color:#9CA3AF;font-size:13px;}
+    .com-ico svg{width:22px;height:22px;}
+    .com-more{color:#C1C7D0;}
+    .com-compose{position:fixed;left:0;right:0;bottom:calc(94px + var(--safe-bot));background:linear-gradient(180deg,rgba(246,247,250,0) 0%,#F6F7FA 34%,#F6F7FA 100%);padding:26px 14px 10px;z-index:28;}
+    .com-compose-row{background:#fff;border:1px solid #E7ECF2;border-radius:26px;height:54px;padding:0 14px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(15,23,42,.06);}
+    .com-compose-placeholder{font-size:16px;color:#A3ADB9;}
+    .com-refresh-hint{height:0;overflow:hidden;text-align:center;color:#8B97A6;font-size:12px;transition:height .16s;}
+    .com-refresh-hint.on{height:26px;padding-top:6px;}
+    .com-new-banner{position:sticky;top:0;z-index:25;margin:8px auto 4px;display:none;border:none;background:#2E6AE8;color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:7px 12px;box-shadow:0 8px 16px rgba(46,106,232,.24);}
+    .com-new-banner.on{display:block;}
+    .com-menu-sheet .modal-title{margin-bottom:10px;}
+    .com-menu-btn{height:44px;border-radius:10px;font-size:14px;font-weight:700;border:1.5px solid #E6EBF2;background:#fff;color:#111827;cursor:pointer;}
+    .com-menu-btn.danger{border-color:#FECACA;color:#B91C1C;background:#FFF5F5;}
+
+    .com-overlay{position:absolute;inset:0;background:rgba(11,20,36,.34);opacity:0;pointer-events:none;transition:opacity .18s;z-index:32;}
+    .com-overlay.on{opacity:1;pointer-events:auto;}
+    .com-drawer{position:absolute;left:0;top:0;bottom:0;width:min(84vw,320px);background:#fff;border-right:1px solid #E9EDF2;z-index:33;transform:translateX(-102%);transition:transform .2s ease;display:flex;flex-direction:column;}
+    .com-drawer.on{transform:translateX(0);}
+    .com-d-head{padding:18px 16px 14px;border-bottom:1px solid #EEF1F5;}
+    .com-d-title{font-size:19px;font-weight:900;color:#111827;}
+    .com-d-sub{font-size:12px;color:#9CA3AF;margin-top:4px;}
+    .com-d-list{padding:10px 10px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;}
+    .com-d-item{border:1.5px solid #ECEFF3;background:#fff;border-radius:12px;padding:11px 12px;cursor:pointer;}
+    .com-d-item.on{border-color:#FF5F2E;background:#FFF3EF;}
+    .com-d-item b{display:block;font-size:14px;color:#111827;}
+    .com-d-item span{display:block;font-size:12px;color:#8A95A3;margin-top:4px;line-height:1.45;}
+
+    #s-com-write,#s-com-create{background:#F3F5F8;}
+    #s-com-write .hdr,#s-com-create .hdr{background:#fff;border-bottom:1px solid #ECEFF3;}
+    #s-com-write .hdr-title,#s-com-create .hdr-title{color:#1F2937;font-size:17px;}
+    .write-submit,.create-submit{border:none;background:none;color:#CBD2DA;font-size:16px;font-weight:800;cursor:pointer;padding:0 4px;}
+    .write-submit.on,.create-submit.on{color:#2E6AE8;}
+    .com-editor{padding:0 0 calc(90px + var(--safe-bot));height:100%;display:flex;flex-direction:column;}
+    .com-editor-card{background:#fff;padding:18px 16px 14px;border-bottom:1px solid #EEF1F5;}
+    .com-editor-title{width:100%;border:none;outline:none;background:transparent;font-size:18px;line-height:1.2;font-weight:300;letter-spacing:-.4px;color:#111827;}
+    .com-editor-title::placeholder{color:#B6BEC8;}
+    .com-editor-line{height:1px;background:#EEF1F5;margin-top:14px;}
+    .com-editor-body{width:100%;border:none;outline:none;background:transparent;padding:16px 16px 0;flex:1;min-height:260px;font-size:16px;line-height:1.6;color:#4B5563;resize:none;}
+    .com-editor-body::placeholder{color:#B6BEC8;}
+    .com-editor-warn{padding:0 16px;font-size:11px;line-height:1.6;color:#A8B2BF;}
+    .com-write-bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E8ECF2;padding:10px 12px calc(10px + var(--safe-bot));display:flex;align-items:center;gap:14px;overflow-x:auto;}
+    .com-tool{display:flex;align-items:center;gap:5px;color:#6B7280;font-size:15px;font-weight:700;white-space:nowrap;}
+
+    .create-wrap{padding:16px 14px calc(108px + var(--safe-bot));overflow-y:auto;height:100%;}
+    .create-card{background:#fff;border:1px solid #E9EDF3;border-radius:16px;padding:16px;box-shadow:0 10px 24px rgba(15,23,42,.05);}
+    .create-label{font-size:12px;font-weight:800;color:#9CA3AF;letter-spacing:.3px;text-transform:uppercase;margin-bottom:6px;}
+    .create-input,.create-text{width:100%;border:1.5px solid #E6EBF2;border-radius:12px;background:#FBFCFE;padding:12px 13px;font-size:15px;color:#111827;outline:none;font-family:inherit;}
+    .create-input:focus,.create-text:focus{border-color:#2E6AE8;background:#fff;}
+    .create-text{min-height:110px;resize:none;line-height:1.55;}
+    .create-hint{font-size:12px;color:#9CA3AF;margin-top:6px;}
+    .create-chiprow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+    .create-chip{border:1.5px solid #E6EBF2;background:#F8FAFC;color:#5B6573;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;}
+    .create-chip.on{border-color:#FF5F2E;background:#FFF3EF;color:#FF5F2E;}
+    .create-preview{margin-top:14px;padding:14px;border:1.5px dashed #E6EBF2;border-radius:12px;background:#FCFDFE;}
+    .create-preview b{display:block;font-size:14px;color:#111827;}
+    .create-preview span{display:block;font-size:12px;color:#94A0AF;margin-top:5px;line-height:1.5;}
+
+        .com-pick-list{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:46vh;overflow:auto;}
+    .com-pick-item{border:1.5px solid #E6EBF2;background:#fff;border-radius:12px;padding:12px 13px;cursor:pointer;}
+    .com-pick-item b{display:block;font-size:14px;color:#111827;}
+    .com-pick-item span{display:block;font-size:12px;color:#8D97A5;margin-top:4px;}
+
+    #s-com-comment{background:#F6F7FA;}
+    #s-com-comment .hdr{background:#fff;border-bottom:1px solid #ECEFF3;}
+    #s-com-comment .hdr-title{color:#1F2937;font-size:17px;}
+    .comc-wrap{height:100%;display:flex;flex-direction:column;min-height:0;}
+    .comc-scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:12px;}
+    .comc-post{background:#fff;padding:14px 14px 12px;border-bottom:1px solid #EEF1F5;}
+    .comc-empty{padding:72px 20px 24px;text-align:center;color:#6B7280;}
+    .comc-empty b{display:block;font-size:28px;line-height:1;margin-bottom:8px;}
+    .comc-empty h3{font-size:26px;font-weight:800;color:#374151;line-height:1.18;}
+    .comc-empty p{margin-top:6px;font-size:15px;color:#6B7280;}
+    .comc-list{display:flex;flex-direction:column;gap:8px;padding:10px 10px 0;}
+    .comc-item{background:#fff;border:1px solid #E8ECF2;border-radius:14px;padding:12px;}
+    .comc-item-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+    .comc-item-name{font-size:13px;font-weight:800;color:#1F2937;}
+    .comc-item-ts{font-size:11px;color:#9CA3AF;}
+    .comc-item-body{font-size:14px;color:#374151;line-height:1.55;white-space:pre-wrap;word-break:break-word;}
+    .comc-input-wrap{position:relative;flex:0 0 auto;background:#fff;border-top:1px solid #E8ECF2;padding:10px 12px calc(10px + var(--safe-bot));display:flex;flex-direction:column;gap:8px;}
+    .comc-row{display:flex;align-items:center;gap:8px;}
+    .comc-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#4B5563;background:#E5EAF1;}
+    .comc-input{flex:1;height:44px;border:1px solid #E5EAF1;border-radius:22px;padding:0 14px;font-size:16px;outline:none;background:#F8FAFD;color:#1F2937;}
+    .comc-send{width:44px;height:44px;border:none;border-radius:50%;background:#2E6AE8;color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+    .comc-send.off{background:#C8D0DC;cursor:default;}
+    /* tracking map screen */
+    #s-track{background:#fff;}
+    .track-wrap{position:relative;flex:1;overflow:hidden;}
+    #track-map{position:absolute;inset:0;}
+    .track-panel{
+      position:absolute;left:12px;right:12px;bottom:calc(14px + var(--safe-bot));
+      background:#fff;border-radius:14px;padding:14px;border:1px solid var(--border);
+      box-shadow:0 10px 24px rgba(0,0,0,.12);
+    }
+    .track-top{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+    .track-title{font-size:15px;font-weight:800;color:var(--text-1);}
+    .track-sub{font-size:12px;color:var(--text-2);margin-top:6px;line-height:1.5;}
+    .track-chips{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+    .track-chip{font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;background:#F5F7FA;color:#39424E;}
+
+    /* ══════════════════════════════════════
+       SCREEN: MY PAGE
+       ══════════════════════════════════════ */
+    #s-myp{background:var(--bg);}
+    #s-myp.has-nav .scroll{padding-bottom:calc(108px + var(--safe-bot));}
+
+    /* profile card */
+    .myp-profile{background:#1B3A6B;padding:calc(var(--safe-top) + 54px) 20px 24px;
+      display:flex;align-items:center;gap:16px;}
+    .myp-avatar{width:64px;height:64px;border-radius:50%;
+      border:2.5px solid rgba(255,255,255,.3);overflow:hidden;flex-shrink:0;
+      background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;}
+    .myp-avatar img{width:100%;height:100%;object-fit:cover;}
+    .myp-avatar-icon{color:rgba(255,255,255,.7);}
+    .myp-info{flex:1;min-width:0;}
+    .myp-name{font-size:20px;font-weight:800;color:#fff;margin-bottom:4px;}
+    .myp-badge{display:inline-flex;align-items:center;gap:4px;
+      background:#FEE500;color:#191919;padding:3px 10px;
+      border-radius:999px;font-size:11px;font-weight:700;}
+    .myp-login-btn{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.3);
+      color:#fff;padding:8px 18px;border-radius:10px;font-size:14px;font-weight:700;
+      cursor:pointer;font-family:inherit;transition:background .15s;}
+    .myp-login-btn:active{background:rgba(255,255,255,.25);}
+
+    /* stats bar */
+    .myp-stats{background:var(--surface);display:flex;border-bottom:1px solid var(--border);}
+    .myp-stat{flex:1;text-align:center;padding:16px 0;
+      border-right:1px solid var(--border);}
+    .myp-stat:last-child{border-right:none;}
+    .myp-stat-n{font-size:20px;font-weight:800;color:var(--text-1);}
+    .myp-stat-l{font-size:11px;color:var(--text-3);margin-top:2px;}
+    .myp-comm-count{font-size:11px;color:#6B7280;font-weight:700;background:#F3F4F6;border-radius:999px;padding:3px 8px;white-space:nowrap;}
+
+
+    /* menu list */
+    .myp-section{background:var(--surface);margin-bottom:8px;}
+    .myp-section-title{font-size:11px;font-weight:700;color:var(--text-3);
+      padding:14px 16px 6px;letter-spacing:.4px;text-transform:uppercase;}
+    .myp-item{display:flex;align-items:center;gap:14px;padding:16px;
+      border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s;}
+    .myp-item:last-child{border-bottom:none;}
+    .myp-item:active{background:var(--bg);}
+    .myp-item-ic{width:36px;height:36px;border-radius:10px;
+      display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+    .myp-item-txt{flex:1;}
+    .myp-item-txt b{display:block;font-size:15px;font-weight:600;color:var(--text-1);}
+    .myp-item-txt span{font-size:12px;color:var(--text-3);}
+    .myp-item-arr{color:var(--text-3);}
+    .myp-logout{color:#E53E3E !important;}
+
+    /* footer */
+    .myp-footer{padding:24px 16px;text-align:center;}
+    .myp-footer p{font-size:12px;color:var(--text-3);line-height:1.8;}
+
+    /* ── PROFILE EDIT MODAL ── */
+    .prof-modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;
+      display:none;align-items:flex-end;}
+    .prof-modal.on{display:flex;}
+    .prof-sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;
+      padding:20px 24px calc(max(var(--safe-bot),16px) + 8px);
+      animation:slideup .25s ease;}
+    .prof-sheet-title{font-size:18px;font-weight:800;color:var(--text-1);margin-bottom:4px;}
+    .prof-sheet-sub{font-size:13px;color:var(--text-3);margin-bottom:24px;}
+    .prof-field{margin-bottom:16px;}
+    .prof-field label{display:block;font-size:13px;font-weight:600;
+      color:var(--text-2);margin-bottom:6px;}
+    .prof-field input{width:100%;height:50px;padding:0 14px;
+      border:1.5px solid var(--border);border-radius:10px;
+      font-size:15px;color:var(--text-1);background:#fff;
+      outline:none;transition:border-color .15s;font-family:inherit;}
+    .prof-field input:focus{border-color:var(--orange);}
+    .prof-field textarea{width:100%;min-height:88px;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;color:var(--text-1);background:#fff;outline:none;transition:border-color .15s;font-family:inherit;resize:none;line-height:1.5;}
+    .prof-field textarea:focus{border-color:var(--orange);}
+    .prof-field .prof-hint{font-size:12px;color:var(--text-3);margin-top:5px;}
+
+    /* ── LOGIN MODAL ── */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;
+      display:none;align-items:flex-end;animation:fadein .2s ease;}
+    .modal-overlay.on{display:flex;}
+    @keyframes fadein{from{opacity:0}to{opacity:1}}
+    .modal-sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;
+      padding:20px 24px calc(max(var(--safe-bot),16px) + 8px);
+      animation:slideup .25s ease;}
+    @keyframes slideup{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+    .modal-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 20px;}
+    .modal-title{font-size:18px;font-weight:800;color:var(--text-1);margin-bottom:6px;}
+    .modal-desc{font-size:14px;color:var(--text-2);line-height:1.65;margin-bottom:24px;}
+    .modal-desc b{color:var(--orange);}
+    .modal-btns{display:flex;flex-direction:column;gap:10px;}
+    .act-list{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow:auto;margin-top:10px;}
+    .act-item{border:1.5px solid #E6EBF2;background:#fff;border-radius:12px;padding:12px 13px;}
+    .act-item b{display:block;font-size:14px;color:#111827;line-height:1.45;}
+    .act-item span{display:block;font-size:12px;color:#8D97A5;margin-top:6px;line-height:1.4;}
+    .act-empty{padding:20px 12px;text-align:center;color:#9CA3AF;font-size:13px;}
+
+  </style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══ ONBOARDING ══ -->
+<div class="screen" id="s-ob">
+  <div class="ob-wrap">
+    <div style="margin-bottom:28px;">
+      <img src="applog.png" alt="해죠" style="height:72px;width:auto;border-radius:16px;background:#fff;padding:10px 18px;display:block;">
+    </div>
+    <h1>일상의 작은<br>심부름,<br>대신해드려요</h1>
+    <p>구매·배달·픽업 대행부터<br>생활밀착형 서비스까지 한 번에</p>
+    <div class="ob-feats">
+      <div class="ob-feat">
+        <div class="ob-fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></div>
+        <div class="ob-ft"><b>구매 · 배달 대행</b><span>마트 장보기, 자전거 부품 등</span></div>
+      </div>
+      <div class="ob-feat">
+        <div class="ob-fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+        <div class="ob-ft"><b>요청 후 5분 내 안내</b><span>접수 즉시 예상 금액 알림</span></div>
+      </div>
+      <div class="ob-feat">
+        <div class="ob-fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+        <div class="ob-ft"><b>인천 · 부천 지역 활동</b><span>화정 · 역곡 · 중동 중심</span></div>
+      </div>
+    </div>
+    <button class="btn btn-orange" onclick="startApp()">
+      시작하기
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ══ LOGIN ══ -->
+<div class="screen" id="s-login">
+  <div class="login-wrap">
+    <div class="login-logo">
+      <img src="applog.png" alt="해죠">
+    </div>
+    <p class="login-sub">로그인하고 더 편하게 맡겨보세요<br>요청 현황도 실시간으로 확인돼요</p>
+    <button class="btn-kakao" onclick="loginWithKakao()">
+      <svg width="22" height="20" viewBox="0 0 22 20" fill="#191919" xmlns="http://www.w3.org/2000/svg">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M11 0C4.925 0 0 3.766 0 8.41c0 3.005 1.94 5.644 4.855 7.19l-.99 3.675c-.088.326.274.588.555.39L9.22 16.76A13.18 13.18 0 0 0 11 16.82c6.075 0 11-3.766 11-8.41S17.075 0 11 0z"/>
+      </svg>
+      카카오로 로그인
+    </button>
+    <div id="auth-debug" style="margin-top:10px;font-size:12px;color:#b91c1c;line-height:1.5;word-break:break-all;"></div>
+    <div class="login-skip" onclick="skipLogin()">로그인 없이 둘러보기</div>
+  </div>
+</div>
+
+<!-- ══ HOME ══ -->
+<div class="screen has-nav" id="s-home">
+  <div class="home-topbar"></div>
+  <div class="scroll">
+    <!-- Hero card -->
+    <div class="hero-card">
+      <h2>귀찮은 일,<br>해죠가 해줄게요</h2>
+      <p>직접 찾고 연락할 필요 없이 요청만 하세요. 가까운 기사와 빠르게 연결해드려요</p>
+      <div class="hero-stats" id="home-stats">
+        <div class="h-stat">
+          <div class="h-stat-n" id="stat-total">0</div>
+          <div class="h-stat-l">총 요청</div>
+        </div>
+    <div class="h-stat">
+      <div class="h-stat-n" id="stat-pend">0</div>
+      <div class="h-stat-l">기사 찾는중</div>
+    </div>
+        <div class="h-stat">
+          <div class="h-stat-n" id="stat-done">0</div>
+          <div class="h-stat-l">완료</div>
+        </div>
+      </div>
+      <button class="hero-btn" onclick="goTo('req')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        귀찮은 일 맡기기
+      </button>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="qa-wrap">
+      <div class="sec-top" style="margin-bottom:12px;">
+        <div class="sec-title">자주 쓰는 메뉴</div>
+      </div>
+      <div class="qa-grid">
+        <div class="qa" onclick="goTo('req')">
+          <div class="qa-ic" style="background:var(--org-lt);color:var(--orange)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+          <h3>의뢰하기</h3>
+        </div>
+        <div class="qa" onclick="goTo('com')">
+          <div class="qa-ic" style="background:#EEF3FF;color:#3D6FEC"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
+          <h3>커뮤니티</h3>
+          <p>최신 글 둘러보기</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Services -->
+    <div class="sec" style="padding:0;">
+      <div class="sec-top" style="padding:16px 16px 0;margin:0;">
+        <div class="sec-title">이런 일도 맡겨보세요</div>
+      </div>
+      <div class="svc-item"><div class="svc-dot"></div><span>IT 해죠</span></div>
+      <div class="svc-item"><div class="svc-dot"></div><span>심부름 해죠</span></div>
+      <div class="svc-item"><div class="svc-dot"></div><span>짐 옮기기 해죠</span></div>
+      <div class="svc-item"><div class="svc-dot"></div><span>귀찮은 일 해죠</span></div>
+    </div>
+
+    <!-- Recent Requests -->
+    <div class="sec" style="padding:0;" id="home-recent-wrap">
+      <div class="sec-top" style="padding:16px 16px 0;margin:0;">
+        <div class="sec-title">최근 진행 내역</div>
+        <div class="sec-more" onclick="goTo('myr')">전체보기 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+      <div id="home-recents"></div>
+    </div>
+
+    <div style="height:10px;"></div>
+  </div>
+</div>
+
+<!-- ══ COMMUNITY ══ -->
+<div class="screen has-nav" id="s-com">
+  <div class="hdr">
+    <button class="hdr-icon" onclick="toggleCommunityDrawer()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="hdr-title" id="com-title">커뮤니티</div>
+    <button class="hdr-icon" onclick="openCreateCommunity()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+  </div>
+  <div class="com-wrap">
+    <div class="com-overlay" id="com-overlay" onclick="closeCommunityDrawer()"></div>
+    <aside class="com-drawer" id="com-drawer">
+      <div class="com-d-head">
+        <div class="com-d-title">커뮤니티</div>
+        <div class="com-d-sub">레딧처럼 누구나 만들고 글을 남길 수 있어요</div>
+        <button class="btn btn-orange" style="margin-top:12px;height:38px;font-size:13px;" onclick="openCreateCommunity()">새 커뮤니티 만들기</button>
+      </div>
+      <div class="com-d-list" id="com-list"></div>
+    </aside>
+
+    <div class="com-main">
+      <div class="com-top-strip">
+        <div class="com-sort">최신순 ↑↓</div>
+        <div class="com-myprof">내 프로필</div>
+      </div>
+      <div class="com-feed-scroll" id="com-feed-scroll">
+        <div class="com-refresh-hint" id="com-refresh-hint">당겨서 새로고침</div>
+        <button class="com-new-banner" id="com-new-banner" onclick="applyPendingCommunityPosts()">새 글 0개</button>
+        <div class="com-feed" id="com-feed"></div>
+      </div>
+      <div class="com-compose">
+        <button class="com-compose-row" style="width:100%;border:none;cursor:pointer;" onclick="openCreatePost()">
+          <span class="com-avatar" id="com-me-avatar" style="width:36px;height:36px;font-size:12px;">나</span>
+          <span class="com-compose-placeholder">무슨 생각을 하고 있나요?</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- ══ COMMUNITY POST MENU ══ -->
+<div class="modal-overlay" id="com-post-menu-modal" onclick="closeCommunityPostMenu(event)">
+  <div class="modal-sheet com-menu-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">게시글 메뉴</div>
+    <div class="modal-btns" id="com-post-menu-actions"></div>
+  </div>
+</div>
+
+<!-- ══ COMMUNITY PICKER MODAL ══ -->
+<div class="modal-overlay" id="com-pick-modal" onclick="closeCommunityPostPicker(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">어느 커뮤니티에 올릴까요?</div>
+    <p class="modal-desc">작성할 커뮤니티를 선택해 주세요.</p>
+    <div class="com-pick-list" id="com-pick-list"></div>
+    <div class="modal-btns" style="margin-top:12px;">
+      <button type="button" class="btn btn-black" onclick="closeCommunityPostPicker()">취소</button>
+      <button type="button" class="btn btn-orange" onclick="closeCommunityPostPicker();openCreateCommunity();">커뮤니티 만들기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ COMMUNITY WRITE ══ -->
+<div class="screen" id="s-com-write">
+  <div class="hdr">
+    <button class="back-btn" onclick="goBack()" style="color:#6B7280;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </button>
+    <div class="hdr-title">글쓰기</div>
+    <button class="write-submit" id="com-write-submit" onclick="submitCommunityPost()">남기기</button>
+  </div>
+  <div class="com-editor">
+    <div class="com-editor-card">
+      <input id="com-write-title" class="com-editor-title" type="text" placeholder="(선택) 제목을 입력해 주세요" oninput="updateCommunityComposerState()">
+      <div class="com-editor-line"></div>
+    </div>
+    <textarea id="com-write-body" class="com-editor-body" oninput="updateCommunityComposerState()" placeholder="방고, 비난, 도배성 글은 영구적으로 활동이 제한될 수 있어요. 건강한 커뮤니티 문화를 함께 만들어가요.&#10;&#10;자세한 내용은 커뮤니티 이용규칙을 참고해주세요."></textarea>
+    <div class="com-editor-warn">방고, 비난, 도배성 글은 활동이 제한될 수 있어요. 건강한 커뮤니티 문화를 함께 만들어가요.</div>
+  </div>
+  <div class="com-write-bottom">
+    <div class="com-tool">🖼 사진</div>
+    <div class="com-tool">🗳 투표</div>
+  </div>
+</div>
+
+<!-- ══ COMMUNITY CREATE ══ -->
+<div class="screen" id="s-com-create">
+  <div class="hdr">
+    <button class="back-btn" onclick="goBack()" style="color:#6B7280;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </button>
+    <div class="hdr-title">커뮤니티 만들기</div>
+    <button class="create-submit" id="com-create-submit" onclick="submitCommunityCreate()">생성</button>
+  </div>
+  <div class="create-wrap">
+    <div class="create-card">
+      <div class="create-label">커뮤니티 이름</div>
+      <input id="com-create-name" class="create-input" type="text" maxlength="30" placeholder="예) 생활꿀팁 공유방" oninput="updateCommunityCreateState()">
+      <div class="create-hint">최대 30자</div>
+
+      <div class="create-label" style="margin-top:14px;">커뮤니티 소개</div>
+      <textarea id="com-create-desc" class="create-text" maxlength="200" placeholder="이 커뮤니티에서 어떤 이야기를 나눌지 소개해 주세요" oninput="updateCommunityCreateState()"></textarea>
+      <div class="create-hint">명확한 소개가 있으면 참여가 더 늘어요</div>
+
+      <div class="create-label" style="margin-top:14px;">추천 태그</div>
+      <div class="create-chiprow">
+        <button class="create-chip" type="button" onclick="toggleCreateTag(this)">정보공유</button>
+        <button class="create-chip" type="button" onclick="toggleCreateTag(this)">질문답변</button>
+        <button class="create-chip" type="button" onclick="toggleCreateTag(this)">후기</button>
+        <button class="create-chip" type="button" onclick="toggleCreateTag(this)">자유주제</button>
+      </div>
+
+      <div class="create-preview" id="com-create-preview">
+        <b>미리보기: 커뮤니티 이름</b>
+        <span>커뮤니티 소개가 이 위치에 표시됩니다.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ COMMUNITY COMMENT DETAIL ══ -->
+<div class="screen" id="s-com-comment">
+  <div class="hdr">
+    <button class="back-btn" onclick="goBack()" style="color:#6B7280;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </button>
+    <div class="hdr-title" id="comc-header-title">댓글</div>
+    <div style="width:36px;"></div>
+  </div>
+  <div class="comc-wrap">
+    <div class="comc-scroll" id="comc-scroll">
+      <div class="comc-post" id="comc-post"></div>
+      <div class="comc-list" id="comc-list"></div>
+      <div class="comc-empty" id="comc-empty">
+        <b style="display:none;"></b>
+        <h3>아직 댓글이 없어요</h3>
+        <p>첫번째 댓글을 남겨보세요</p>
+      </div>
+    </div>
+    <div class="comc-input-wrap">
+      <div class="comc-row">
+        <div class="comc-avatar">ME</div>
+        <input id="comc-input" class="comc-input" type="text" placeholder="댓글로 의견을 남겨보세요" oninput="updateCommunityCommentSubmitState()">
+        <button id="comc-send" class="comc-send off" type="button" onclick="submitCommunityComment()">↑</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ══ REQUEST FORM ══ -->
+<div class="screen has-nav" id="s-req">
+  <div class="hdr">
+    <button class="back-btn" onclick="goBack()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </button>
+    <div class="hdr-title" style="font-size:17px;font-weight:800;">무엇을 도와드릴까요?</div>
+  </div>
+
+  <div class="scroll" id="req-scroll">
+    <div style="padding:14px 16px 4px;font-size:13px;color:var(--text-3);line-height:1.5;">
+      필요한 내용을 편하게 적어주세요. 빠르게 확인해드릴게요.
+    </div>
+
+    <!-- Form (shown) -->
+    <div id="req-form-wrap" class="req-scroll">
+      <form id="req-form" onsubmit="submitReq(event)">
+        <div class="form-sec">
+          <div class="form-sec-title">기본 정보</div>
+          <div class="field">
+            <label class="field-label">이름 <span class="field-req">*</span></label>
+            <input class="field-input" type="text" name="name" placeholder="홍길동" required autocomplete="name">
+          </div>
+          <div class="field-divider"></div>
+          <div class="field">
+            <label class="field-label">연락처 <span class="field-req">*</span></label>
+            <input class="field-input" type="tel" name="phone" placeholder="010-0000-0000" required autocomplete="tel">
+          </div>
+        </div>
+
+        <div class="form-sec">
+          <div class="form-sec-title">요청 내용</div>
+          <div class="field">
+            <label class="field-label">위치 <span class="field-req">*</span></label>
+            <input class="field-input" type="text" name="location" placeholder="예) 인천 부평구 화정동" required>
+          </div>
+          <div class="field-divider"></div>
+          <div class="field">
+            <label class="field-label">요청 내용 <span class="field-req">*</span></label>
+            <textarea class="field-input" name="issue" rows="4"
+              placeholder="어떤 것을 도와드릴까요?&#10;예) 마트에서 우유 2개 사다줘요" required></textarea>
+          </div>
+        </div>
+
+        <div class="form-sec">
+          <div class="form-sec-title">예산 설정</div>
+          <div class="field">
+            <input type="hidden" name="budget_type" id="btype" value="base">
+            <input type="hidden" name="budget_amount" id="bamount" value="5000">
+            <div class="budget-grid" style="margin-bottom:10px;">
+              <button type="button" class="bopt on" data-v="5000" onclick="pickBudget(this,5000,'base')">5,000원</button>
+              <button type="button" class="bopt" data-v="10000" onclick="pickBudget(this,10000,'base')">10,000원</button>
+              <button type="button" class="bopt" data-v="20000" onclick="pickBudget(this,20000,'base')">20,000원</button>
+            </div>
+            <label class="field-label">직접 입력</label>
+            <input class="field-input" type="number" id="bcustom" min="5000"
+              placeholder="금액 직접 입력 (최소 5,000원)"
+              oninput="customBudget(this.value)">
+            <div style="margin-top:6px;font-size:12px;color:var(--text-3);">최종 금액은 요청 내용에 따라 조율될 수 있어요</div>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Success (hidden) -->
+    <div id="req-ok" style="display:none;">
+      <div class="req-ok">
+        <div class="ok-ic">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <h2>요청이 접수됐어요!</h2>
+        <p>가까운 기사님을 빠르게 찾고 있어요.<br>진행 상황은 내 요청에서 바로 확인할 수 있어요.</p>
+        <div id="ok-id" style="font-size:13px;color:var(--text-3);"></div>
+        <div class="req-ok-btns">
+          <button class="btn btn-orange" onclick="goTo('myr')">내 요청 확인하기</button>
+          <button class="btn btn-outline" onclick="resetForm()">다른 요청도 맡기기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-foot" id="req-foot">
+    <button class="btn btn-orange" id="sub-btn" type="submit" form="req-form">이 내용으로 요청하기</button>
+  </div>
+</div>
+
+<!-- ══ MY REQUESTS ══ -->
+<div class="screen has-nav" id="s-myr">
+  <div class="hdr">
+    <div class="hdr-title">내 요청 실시간 확인</div>
+  </div>
+  <div class="filter-bar" id="filter-bar">
+    <div class="chip" data-f="all" onclick="setFilter(this,'all')">전체</div>
+    <div class="chip" data-f="기사 찾는중" onclick="setFilter(this,'기사 찾는중')">기사 찾는중</div>
+    <div class="chip" data-f="매칭완료" onclick="setFilter(this,'매칭완료')">매칭완료</div>
+    <div class="chip" data-f="진행중" onclick="setFilter(this,'진행중')">진행중</div>
+    <div class="chip on" data-f="완료" onclick="setFilter(this,'완료')">완료</div>
+    <div style="width:8px;flex-shrink:0;"></div>
+  </div>
+  <div id="myr-live" class="myr-live-wrap"></div>
+  <div class="scroll" id="myr-list" style="padding-bottom:calc(62px + var(--safe-bot));"></div>
+</div>
+
+<!-- ══ TRACKING ══ -->
+<div class="screen" id="s-track">
+  <div class="hdr">
+    <button class="back-btn" onclick="goBack()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </button>
+    <div class="hdr-title" style="font-size:17px;font-weight:800;">실시간으로 보고 있어요</div>
+  </div>
+  <div class="track-wrap">
+    <div id="track-map"></div>
+    <div class="track-panel" id="track-panel"></div>
+  </div>
+</div>
+
+<!-- ══ MY PAGE ══ -->
+<!-- ?? CHAT ?? -->
+<div class="screen has-nav" id="s-chat">
+  <div class="hdr">
+    <div class="hdr-title">Chat</div>
+  </div>
+  <div class="scroll">
+    <div class="empty">
+      <div class="empty-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+      <h3>Chat Coming Soon</h3>
+      <p>Chat with matched helpers will be available soon</p>
+    </div>
+  </div>
+</div>
+
+<div class="screen has-nav" id="s-myp">
+  <div id="myp-profile" class="myp-profile"></div>
+
+  <div class="scroll">
+    <div class="myp-stats" id="myp-stats"></div>
+
+    <div class="myp-section" id="myp-community-section">
+      <div class="myp-section-title">&#xCEE4;&#xBBA4;&#xB2C8;&#xD2F0; &#xD65C;&#xB3D9;</div>
+      <div class="myp-item" onclick="openMyActivityModal('posts')">
+        <div class="myp-item-ic" style="background:#EEF3FF;color:#3D6FEC">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
+        </div>
+        <div class="myp-item-txt"><b>&#xB0B4;&#xAC00; &#xC4F4; &#xAE00;</b><span>&#xCD5C;&#xADFC; &#xC791;&#xC131;&#xD55C; &#xCEE4;&#xBBA4;&#xB2C8;&#xD2F0; &#xAE00; &#xC218;</span></div>
+        <div class="myp-comm-count" id="myp-comm-post-count">0&#xAC1C;</div>
+      </div>
+      <div class="myp-item" onclick="openMyActivityModal('comments')">
+        <div class="myp-item-ic" style="background:#FFF3EF;color:#FF5F2E">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="myp-item-txt"><b>&#xB0B4;&#xAC00; &#xC4F4; &#xB313;&#xAE00;</b><span>&#xCEE4;&#xBBA4;&#xB2C8;&#xD2F0;&#xC5D0; &#xB0A8;&#xAE34; &#xB313;&#xAE00; &#xC218;</span></div>
+        <div class="myp-comm-count" id="myp-comm-comment-count">0&#xAC1C;</div>
+      </div>
+    </div>
+
+    <div class="myp-section">
+      <div class="myp-section-title">서비스</div>
+      <div class="myp-item" onclick="goTo('myr')">
+        <div class="myp-item-ic" style="background:#EEF3FF;color:#3D6FEC">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </div>
+        <div class="myp-item-txt"><b>내 요청 내역</b><span>요청 진행 현황 확인</span></div>
+        <div class="myp-item-arr"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+      <div class="myp-item" onclick="goTo('req')">
+        <div class="myp-item-ic" style="background:var(--org-lt);color:var(--orange)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        </div>
+        <div class="myp-item-txt"><b>의뢰하기</b><span>귀찮은 일 바로 요청</span></div>
+        <div class="myp-item-arr"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+      <div class="myp-item" onclick="openKakao()">
+        <div class="myp-item-ic" style="background:#FFF8E1;color:#E65100">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="myp-item-txt"><b>카카오 상담</b><span>실시간 1:1 문의</span></div>
+        <div class="myp-item-arr"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+    </div>
+
+    <div class="myp-section">
+      <div class="myp-section-title">정보</div>
+      <div class="myp-item" onclick="toast('준비 중이에요')">
+        <div class="myp-item-ic" style="background:#F3F4F6;color:var(--text-2)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div class="myp-item-txt"><b>공지사항</b><span>서비스 업데이트 안내</span></div>
+        <div class="myp-item-arr"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+      <div class="myp-item" onclick="toast('준비 중이에요')">
+        <div class="myp-item-ic" style="background:#F3F4F6;color:var(--text-2)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="myp-item-txt"><b>개인정보 처리방침</b><span>정보 보호 안내</span></div>
+        <div class="myp-item-arr"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+    </div>
+
+    <div class="myp-section" id="myp-auth-section"></div>
+
+    <div class="myp-footer">
+      <p>해죠 v1.0.0<br>© 2026 Ogrima. All rights reserved.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BOTTOM NAV ══ -->
+<nav id="bnav">
+  <button class="ni on" id="ni-home" onclick="goTo('home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    홈
+  </button>
+  <button class="ni" id="ni-com" onclick="goTo('com')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
+    커뮤니티
+  </button>
+  <button class="ni ni-main" id="ni-req" onclick="goTo('req')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    의뢰하기
+  </button>
+  <button class="ni" id="ni-chat" onclick="goTo('chat')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    채팅
+  </button>
+  <button class="ni" id="ni-myp" onclick="goTo('myp')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    마이페이지
+  </button>
+</nav>
+
+<!-- FAB -->
+<button id="fab" onclick="goTo('req')">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+  의뢰하기
+</button>
+
+<div id="toast"></div>
+</div>
+
+<!-- ══ PROFILE EDIT MODAL ══ -->
+<div class="prof-modal" id="prof-modal" onclick="closeProfModal(event)">
+  <div class="prof-sheet">
+    <div class="modal-handle"></div>
+    <div class="prof-sheet-title">프로필 수정</div>
+    <div class="prof-sheet-sub">의뢰하기 시 자동으로 입력돼요</div>
+    <div class="prof-field">
+      <label>표시 이름</label>
+      <input id="prof-name-input" type="text" placeholder="이름 또는 닉네임" maxlength="20">
+      <div class="prof-hint">의뢰 폼에 자동 입력되는 이름이에요</div>
+    </div>
+    <div class="prof-field">
+      <label>연락처</label>
+      <input id="prof-phone-input" type="tel" placeholder="010-0000-0000" maxlength="13">
+      <div class="prof-hint">접수 완료 후 담당자가 연락드려요</div>
+    </div>
+        <div class="prof-field">
+      <label>&#xD504;&#xB85C;&#xD544; &#xC774;&#xBBF8;&#xC9C0; URL</label>
+      <input id="prof-avatar-input" type="url" placeholder="https://example.com/me.jpg">
+      <div class="prof-hint">&#xBE44;&#xC6CC;&#xB450;&#xBA74; &#xAE30;&#xBCF8; &#xC544;&#xC774;&#xCF58;&#xC774; &#xD45C;&#xC2DC;&#xB3FC;&#xC694;</div>
+    </div>
+    <div class="prof-field">
+      <label>&#xD55C; &#xC904; &#xC18C;&#xAC1C;</label>
+      <textarea id="prof-bio-input" placeholder="&#xB098;&#xB97C; &#xC18C;&#xAC1C;&#xD558;&#xB294; &#xBB38;&#xAD6C;&#xB97C; &#xC785;&#xB825;&#xD574; &#xC8FC;&#xC138;&#xC694;" maxlength="80"></textarea>
+      <div class="prof-hint">&#xCD5C;&#xB300; 80&#xC790;&#xAE4C;&#xC9C0; &#xC785;&#xB825;&#xD560; &#xC218; &#xC788;&#xC5B4;&#xC694;</div>
+    </div>
+    <button class="btn btn-orange" onclick="saveProfile()" style="margin-top:8px;">저장하기</button>
+    <button class="btn btn-outline" onclick="document.getElementById('prof-modal').classList.remove('on')" style="margin-top:10px;">취소</button>
+  </div>
+</div>
+
+<!-- ══ LOGIN REQUIRED MODAL ══ -->
+<div class="modal-overlay" id="login-modal" onclick="closeLoginModal(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">로그인이 필요해요</div>
+    <p class="modal-desc">로그인 후 요청하면 내 요청에서 상태를 쉽게 확인할 수 있어요.</p>
+    <div class="modal-btns">
+      <button type="button" class="btn btn-black" onclick="loginWithKakao()">카카오로 로그인</button>
+      <button type="button" class="btn btn-outline" onclick="submitWithoutLogin()">비회원으로 진행</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ EXIT MODAL ══ -->
+<div class="modal-overlay" id="exit-modal" onclick="closeExitModal(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">앱을 종료할까요?</div>
+    <p class="modal-desc">종료하려면 종료하기, 계속 보려면 계속하기를 누르세요.</p>
+    <div class="modal-btns">
+      <button type="button" class="btn btn-black" onclick="confirmExitApp()">종료하기</button>
+      <button type="button" class="btn btn-outline" onclick="closeExitModal()">계속하기</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ?? MY ACTIVITY MODAL ?? -->
+<div class="modal-overlay" id="my-activity-modal" onclick="closeMyActivityModal(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="my-activity-title">&#xB0B4; &#xCEE4;&#xBBA4;&#xB2C8;&#xD2F0; &#xD65C;&#xB3D9;</div>
+    <p class="modal-desc" id="my-activity-desc">&#xCD5C;&#xADFC; &#xD65C;&#xB3D9; &#xB0B4;&#xC5ED;&#xC774;&#xC5D0;&#xC694;.</p>
+    <div class="act-list" id="my-activity-list"></div>
+    <div class="modal-btns" style="margin-top:12px;">
+      <button type="button" class="btn btn-outline" onclick="closeMyActivityModal()">&#xB2EB;&#xAE30;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ───── STATE ───── */
+const API   = 'https://haejo.ogrima.co.kr';
+let cur     = 'login';
+let hist    = [];
+let curFilter = '완료';
+let trackReqId = null;
+let trackMap = null;
+let trackMeMarker = null;
+let trackRiderMarker = null;
+let lastTrackMe = null;
+let _backPressCount = 0;
+let _backPressTimer = null;
+let currentCommunityId = "all";
+let _myActivityType = "posts";
+
+/* ───── ROUTER ───── */
+function goTo(s) {
+  if (s === cur) return;
+  const prev = document.getElementById('s-' + cur);
+  const next = document.getElementById('s-' + s);
+  if (!next) return;
+  hist.push(cur);
+  prev.classList.remove('active');
+  prev.classList.add('exit');
+  setTimeout(() => prev.classList.remove('exit'), 250);
+  next.classList.add('active');
+  cur = s;
+  updateNav(s);
+  onEnter(s);
+}
+
+function goBack() {
+  if (!hist.length) return;
+  const p = hist.pop();
+  const c = document.getElementById('s-' + cur);
+  const t = document.getElementById('s-' + p);
+  c.classList.remove('active');
+  t.classList.add('active');
+  cur = p;
+  updateNav(p);
+  onEnter(p);
+}
+
+function onEnter(s) {
+  if (s === 'home')  { renderHomeStats(); renderHomeRecents(); syncReqStatuses(); }
+  if (s === 'myr')   { syncMyrFilterChips(); renderMyr(curFilter); syncReqStatuses(true); }
+  if (s === 'myp')   { renderMyPage(); syncReqStatuses(); }
+  if (s === 'track') { syncReqStatuses(true); renderTrackScreen(); }
+  if (s === 'chat')  { syncReqStatuses(); }
+  if (s === 'com')   { renderCommunityHome(); }
+  if (s === 'com-write') { updateCommunityComposerState(); }
+  if (s === 'com-create') { updateCommunityCreateState(); }
+  if (s === 'com-comment') { renderCommunityCommentScreen(); }
+  if (s === 'req')   {
+    document.getElementById('req-scroll').scrollTop = 0;
+    autoFillForm();
+  }
+}
+
+function updateNav(s) {
+  const nav   = document.getElementById('bnav');
+  const fab   = document.getElementById('fab');
+  const inMain = ['home','com','myr','req','chat','myp'].includes(s);
+  nav.style.display = inMain ? 'flex' : 'none';
+  fab.style.display  = 'none';
+  ['home','com','myr','req','chat','myp'].forEach(k => {
+    document.getElementById('ni-'+k)?.classList.toggle('on', k === s);
+  });
+}
+
+/* ───── ONBOARDING ───── */
+function startApp() {
+  localStorage.setItem('hj_ok','1');
+  if (localStorage.getItem('hj_user')) {
+    goToHome();
+  } else {
+    const prev = document.getElementById('s-' + cur);
+    prev?.classList.remove('active');
+    document.getElementById('s-login').classList.add('active');
+    cur = 'login';
+  }
+}
+
+/* ───── LOGIN ───── */
+function renderAuthDebug() {
+  const el = document.getElementById('auth-debug');
+  if (!el) return;
+  try {
+    const raw = localStorage.getItem('hj_auth_debug');
+    if (!raw) {
+      el.textContent = '';
+      return;
+    }
+    const info = JSON.parse(raw);
+    const msg = info?.event ? `[auth:${info.event}]` : '[auth:unknown]';
+    el.textContent = `${msg} ${info?.ts || ''}`.trim();
+  } catch (_) {
+    el.textContent = '[auth:debug-parse-fail]';
+  }
+}
+
+function setAuthDebug(event, payload = {}) {
+  const item = {
+    event,
+    payload,
+    ts: new Date().toISOString(),
+  };
+  try {
+    localStorage.setItem('hj_auth_debug', JSON.stringify(item));
+  } catch (_) {}
+  renderAuthDebug();
+  console.log('[KAKAO][DEBUG]', item);
+}
+
+function decodeBase64Json(b64) {
+  const normalized = String(b64 || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+
+  // Fast path
+  try {
+    return JSON.parse(atob(padded));
+  } catch (_) {}
+
+  // UTF-8 safe path
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+  const text = new TextDecoder('utf-8').decode(bytes);
+  return JSON.parse(text);
+}
+
+async function loginWithKakao() {
+  const key = 'b97fd1356f80ecd3f098b61314cd06c0';
+  const redirect = encodeURIComponent('https://haejo.ogrima.co.kr/auth/kakao/callback');
+  const url = `https://kauth.kakao.com/oauth/authorize?client_id=${key}&redirect_uri=${redirect}&response_type=code`;
+  setAuthDebug('login_start', { url });
+  try {
+    const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    if (isNative) {
+      const Browser = window.Capacitor?.Plugins?.Browser;
+      if (Browser?.open) {
+        await Browser.open({ url });
+        setAuthDebug('opened_with_browser_plugin');
+        return;
+      }
+      window.location.href = url;
+      setAuthDebug('opened_with_webview_location_href_fallback');
+      return;
+    }
+  } catch (e) {
+    setAuthDebug('login_open_error', { message: String(e?.message || e) });
+  }
+  window.open(url, '_blank');
+  setAuthDebug('opened_with_window_open');
+}
+
+function skipLogin() {
+  goToHome();
+}
+
+function normalizeAuthUser(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = raw.id ?? raw.user_id ?? raw.kakao_id ?? raw.sub ?? '';
+  const nickname =
+    raw.nickname ||
+    raw.name ||
+    raw.properties?.nickname ||
+    raw.kakao_account?.profile?.nickname ||
+    '';
+  const profile =
+    raw.profile ||
+    raw.profile_image ||
+    raw.profileImage ||
+    raw.profile_image_url ||
+    raw.thumbnail_image_url ||
+    raw.properties?.profile_image ||
+    raw.kakao_account?.profile?.profile_image_url ||
+    raw.kakao_account?.profile?.thumbnail_image_url ||
+    '';
+
+  return {
+    ...raw,
+    id: id ? String(id) : '',
+    nickname: nickname || '사용자',
+    profile
+  };
+}
+
+function getUser() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('hj_user') || 'null');
+    const normalized = normalizeAuthUser(parsed);
+    return normalized;
+  } catch {
+    return null;
+  }
+}
+
+function renderUserGreeting() {
+  const user = getUser();
+  const el = document.getElementById('user-greeting');
+  if (el) el.textContent = user ? `${user.nickname}님` : '';
+}
+
+function showUserMenu() {
+  const user = getUser();
+  if (!user) {
+    if (confirm('로그인 하시겠어요?')) {
+      const prev = document.getElementById('s-' + cur);
+      prev.classList.remove('active');
+      document.getElementById('s-login').classList.add('active');
+      cur = 'login';
+      document.getElementById('bnav').style.display = 'none';
+      document.getElementById('fab').style.display  = 'none';
+    }
+  } else {
+    if (confirm(`${user.nickname}님\n로그아웃 하시겠어요?`)) {
+      localStorage.removeItem('hj_user');
+      renderUserGreeting();
+      toast('로그아웃됐어요');
+      goToLogin();
+    }
+  }
+}
+
+/* ───── GO HOME ───── */
+function goToHome() {
+  const prev = document.getElementById('s-' + cur);
+  prev.classList.remove('active');
+  document.getElementById('s-home').classList.add('active');
+
+  cur = 'home';
+  updateNav('home');
+  renderHomeStats(); renderHomeRecents(); renderUserGreeting(); syncProfileFromServer(); syncReqListFromServer(true); syncReqStatuses(true);
+}
+
+/* ───── FORM ───── */
+function autoFillForm() {
+  const profile = getProfile();
+  const user    = getUser();
+  const nameEl  = document.querySelector('[name="name"]');
+  const phoneEl = document.querySelector('[name="phone"]');
+  const fillName  = profile?.name  || user?.nickname || '';
+  const fillPhone = profile?.phone || localStorage.getItem('hj_phone') || '';
+  if (nameEl  && !nameEl.value  && fillName)  nameEl.value  = fillName;
+  if (phoneEl && !phoneEl.value && fillPhone) phoneEl.value = fillPhone;
+}
+
+
+async function syncReqListFromServer(force = false) {
+  const user = getUser();
+  if (!user?.id) return;
+  try {
+    const res = await fetch(`${API}/requests/mine`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: String(user.id) })
+    });
+    const json = await res.json();
+    if (!json?.ok || !Array.isArray(json.items)) return;
+
+    const prevById = {};
+    getReqs().forEach((r) => {
+      prevById[String(r.id)] = r;
+    });
+    const localCancelMap = getLocalCanceledMap();
+
+    const mapped = json.items.map((r) => {
+      const idKey = String(r.id);
+      const prev = prevById[idKey] || {};
+      const createdAt =
+        r.created_at ||
+        r.createdAt ||
+        r.requested_at ||
+        prev.created_at ||
+        Date.now();
+      const normalized = normalizeStatus(r.status);
+      const localCanceled = localCancelMap[idKey];
+      const forceLocalCancel = !!localCanceled && ['기사 찾는중', '매칭완료'].includes(normalized);
+
+      return {
+        id: r.id,
+        name: r.name || prev.name || '',
+        phone: r.phone || prev.phone || '',
+        location: r.location || prev.location || '',
+        issue: r.issue || prev.issue || '',
+        budget_type: r.budget_type || prev.budget_type || 'base',
+        budget_amount: r.budget_amount || prev.budget_amount || 5000,
+        status: forceLocalCancel ? '취소' : normalized,
+        ts: r.timestamp || prev.ts || '',
+        daeshinman_name: r.daeshinman_name || prev.daeshinman_name || '',
+        assigned_to: r.assigned_to || prev.assigned_to || null,
+        created_at: createdAt,
+        status_updated_at: forceLocalCancel
+          ? (localCanceled?.cancelled_at || prev.status_updated_at || createdAt)
+          : (r.status_updated_at || prev.status_updated_at || createdAt)
+      };
+    });
+
+    reconcileLocalCanceledWithServer(mapped);
+    localStorage.setItem('hj_reqs', JSON.stringify(mapped));
+    if (force) {
+      if (cur === 'home') { renderHomeStats(); renderHomeRecents(); }
+      if (cur === 'myr')  { renderMyr(curFilter); }
+      if (cur === 'myp')  { renderMyPage(); }
+    }
+  } catch {}
+}
+async function syncProfileFromServer() {
+  const user = getUser();
+  if (!user?.id) return;
+
+  try {
+    let data = null;
+
+    // 1) New API: GET /me with X-User-Id
+    try {
+      const meRes = await fetch(`${API}/me`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': String(user.id)
+        }
+      });
+      const meJson = await meRes.json().catch(() => null);
+      if (meRes.ok && meJson?.ok && meJson?.data) data = meJson.data;
+    } catch {}
+
+    // 2) Fallback: POST /me
+    if (!data) {
+      try {
+        const meRes = await fetch(`${API}/me`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: String(user.id) })
+        });
+        const meJson = await meRes.json().catch(() => null);
+        if (meRes.ok && meJson?.ok && meJson?.data) data = meJson.data;
+      } catch {}
+    }
+
+    // 3) Legacy fallback: POST /profile/get
+    if (!data) {
+      const res = await fetch(`${API}/profile/get`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: String(user.id) })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) return;
+      data = json.data || json.profile || null;
+    }
+
+    if (!data) return;
+
+    const nextNickname = String(data.nickname || data.kakao_name || user.nickname || '사용자');
+    const nextPhone = String(data.phone || '').trim();
+
+    const nextUser = {
+      ...user,
+      id: String(user.id),
+      nickname: nextNickname,
+      kakao_name: data.kakao_name || user.kakao_name || '',
+      nickname_source: data.nickname_source || user.nickname_source || '',
+      nickname_updated_at: data.nickname_updated_at || user.nickname_updated_at || ''
+    };
+    localStorage.setItem('hj_user', JSON.stringify(nextUser));
+
+    const curProf = getProfile() || {};
+    const nextProf = {
+      name: nextNickname || curProf.name || '',
+      phone: nextPhone || curProf.phone || '',
+      avatar_url: String(data.avatar_url || curProf.avatar_url || ''),
+      bio: String(data.bio || curProf.bio || '')
+    };
+    localStorage.setItem('hj_profile', JSON.stringify(nextProf));
+    if (nextPhone) localStorage.setItem('hj_phone', nextPhone);
+
+    renderUserGreeting();
+    if (cur === 'myp') renderMyPage();
+  } catch {}
+}
+function pickBudget(el, val, type) {
+  document.querySelectorAll('.bopt').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('btype').value   = type;
+  document.getElementById('bamount').value = val;
+  document.getElementById('bcustom').value = '';
+}
+function customBudget(v) {
+  document.querySelectorAll('.bopt').forEach(b => b.classList.remove('on'));
+  const n = parseInt(v) || 5000;
+  document.getElementById('btype').value   = 'custom';
+  document.getElementById('bamount').value = Math.max(5000, n);
+}
+
+async function submitReq(e) {
+  e.preventDefault();
+  const form = document.getElementById('req-form');
+  const fd   = new FormData(form);
+  const d    = Object.fromEntries(fd.entries());
+
+  if (!d.name.trim())     { toast('이름을 입력해주세요'); return; }
+  if (!d.phone.trim())    { toast('연락처를 입력해주세요'); return; }
+  if (!d.location.trim()) { toast('위치를 입력해주세요'); return; }
+  if (!d.issue.trim())    { toast('요청 내용을 입력해주세요'); return; }
+
+  // 비로그인이면 로그인 유도 모달 표시
+  if (!getUser()) {
+    document.getElementById('login-modal').classList.add('on');
+    return;
+  }
+
+  await doSubmit(d);
+}
+
+function closeLoginModal(e) {
+  if (e.target === document.getElementById('login-modal'))
+    document.getElementById('login-modal').classList.remove('on');
+}
+
+async function submitWithoutLogin() {
+  document.getElementById('login-modal').classList.remove('on');
+  const form = document.getElementById('req-form');
+  const fd   = new FormData(form);
+  const d    = Object.fromEntries(fd.entries());
+  await doSubmit(d);
+}
+
+async function doSubmit(d) {
+  const btn  = document.getElementById('sub-btn');
+  const user = getUser();
+  if (user?.id) {
+    d.user_id = String(user.id);
+  } else {
+    let guestId = localStorage.getItem('hj_guest_id');
+    if (!guestId) {
+      guestId = `guest_${Date.now()}`;
+      localStorage.setItem('hj_guest_id', guestId);
+    }
+    d.user_id = guestId;
+  }
+
+  btn.classList.add('loading');
+  btn.innerHTML = '<div class="spin"></div>';
+
+  try {
+    const res  = await fetch(`${API}/submit`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/x-www-form-urlencoded'},
+      body: new URLSearchParams(d).toString()
+    });
+    const json = await res.json();
+
+    if (json.ok) {
+      if (d.phone) localStorage.setItem('hj_phone', d.phone);
+      saveReq({
+        id: json.id, name: d.name, phone: d.phone,
+        location: d.location, issue: d.issue,
+        budget_type: d.budget_type, budget_amount: d.budget_amount,
+        status: '기사 찾는중',
+        ts: new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),
+        created_at: Date.now(),
+        status_updated_at: Date.now()
+      });
+      document.getElementById('req-form-wrap').style.display = 'none';
+      document.getElementById('req-foot').style.display = 'none';
+      document.getElementById('req-ok').style.display = 'block';
+      document.getElementById('ok-id').textContent = '요청 번호 #' + json.id;
+      document.getElementById('req-scroll').scrollTop = 0;
+      syncReqListFromServer(true);
+      toast('요청이 접수됐어요! 가까운 기사님 찾는 중이에요');
+      setTimeout(() => {
+        resetForm();
+        goTo('myr');
+        syncReqStatuses(true);
+      }, 350);
+    } else {
+      toast(json.msg || '잠시 문제가 생겼어요. 다시 시도해주세요');
+      btn.classList.remove('loading');
+      btn.innerHTML = '이 내용으로 요청하기';
+    }
+  } catch {
+    toast('네트워크가 잠시 불안정해요. 다시 시도해주세요');
+    btn.classList.remove('loading');
+    btn.innerHTML = '이 내용으로 요청하기';
+  }
+}
+
+function resetForm() {
+  document.getElementById('req-form').reset();
+  document.getElementById('req-form-wrap').style.display = 'block';
+  document.getElementById('req-foot').style.display = 'block';
+  document.getElementById('req-ok').style.display = 'none';
+  const btn = document.getElementById('sub-btn');
+  btn.classList.remove('loading');
+  btn.innerHTML = '이 내용으로 요청하기';
+  document.querySelectorAll('.bopt').forEach(b => b.classList.remove('on'));
+  document.querySelector('.bopt[data-v="5000"]').classList.add('on');
+  document.getElementById('btype').value   = 'base';
+  document.getElementById('bamount').value = '5000';
+}
+
+/* ───── STORAGE ───── */
+function getReqs() {
+  try { return JSON.parse(localStorage.getItem('hj_reqs') || '[]'); } catch { return []; }
+}
+function getLocalCanceledMap() {
+  try { return JSON.parse(localStorage.getItem('hj_cancelled_reqs') || '{}'); } catch { return {}; }
+}
+
+function setLocalCanceledMap(map) {
+  localStorage.setItem('hj_cancelled_reqs', JSON.stringify(map || {}));
+}
+
+function markReqLocallyCanceled(reqId) {
+  const id = String(reqId || '');
+  if (!id) return;
+  const map = getLocalCanceledMap();
+  map[id] = { cancelled_at: Date.now() };
+  setLocalCanceledMap(map);
+}
+
+function reconcileLocalCanceledWithServer(serverReqs) {
+  const map = getLocalCanceledMap();
+  const keys = Object.keys(map);
+  if (!keys.length) return;
+
+  const byId = {};
+  (serverReqs || []).forEach((r) => {
+    byId[String(r.id)] = normalizeStatus(r.status);
+  });
+
+  let changed = false;
+  keys.forEach((id) => {
+    const s = byId[id];
+    if (!s) return;
+    if (['취소', '진행중', '완료'].includes(s)) {
+      delete map[id];
+      changed = true;
+    }
+  });
+
+  if (changed) setLocalCanceledMap(map);
+}
+let _reqSyncAt = 0;
+const _lastNotiByReq = {};
+function notifyReqStatusChange(req, status) {
+  const id = String(req?.id || '');
+  if (!id) return;
+  if (_lastNotiByReq[id] === status) return;
+  _lastNotiByReq[id] = status;
+
+  if (status === '매칭완료') {
+    toast(`요청 #${id} 매칭 완료! 기사님이 배정됐어요`);
+    if (navigator?.vibrate) navigator.vibrate([120, 80, 120]);
+    return;
+  }
+  if (status === '완료') {
+    toast(`요청 #${id} 요청이 완료됐어요`);
+    if (navigator?.vibrate) navigator.vibrate([140, 80, 140]);
+    return;
+  }
+  if (status === '진행중') {
+    toast(`요청 #${id} 기사님이 지금 이동 중이에요`);
+    if (navigator?.vibrate) navigator.vibrate([90, 60, 90]);
+  }
+}
+async function syncReqStatuses(force = false) {
+  const now = Date.now();
+  if (!force && now - _reqSyncAt < 8000) return;
+  _reqSyncAt = now;
+
+  const reqs = getReqs();
+  if (!reqs.length) return;
+
+  const ids = [...new Set(reqs.map(r => Number(r.id)).filter(n => Number.isFinite(n) && n > 0))];
+  if (!ids.length) return;
+
+  try {
+    const res = await fetch(`${API}/requests/statuses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids })
+    });
+    const json = await res.json();
+    if (!json?.ok || !Array.isArray(json.items)) return;
+
+    const byId = {};
+    json.items.forEach(it => { byId[String(it.id)] = it; });
+
+    const localCancelMap = getLocalCanceledMap();
+    let changed = false;
+    const alerts = [];
+    const next = reqs.map(r => {
+      const idKey = String(r.id);
+      const localCanceled = localCancelMap[idKey];
+      const server = byId[idKey];
+      if (!server) return r;
+
+      const prevStatus = normalizeStatus(r.status);
+      const serverStatus = normalizeStatus(server.status || r.status);
+      const nextName = server.daeshinman_name || r.daeshinman_name;
+
+      if (localCanceled && ['기사 찾는중', '매칭완료'].includes(serverStatus)) {
+        if (prevStatus !== '취소') changed = true;
+        return {
+          ...r,
+          status: '취소',
+          daeshinman_name: nextName,
+          assigned_to: server.assigned_to ?? r.assigned_to,
+          status_updated_at: localCanceled.cancelled_at || r.status_updated_at || Date.now()
+        };
+      }
+
+      if (localCanceled && ['취소', '진행중', '완료'].includes(serverStatus)) {
+        delete localCancelMap[idKey];
+      }
+
+      if (serverStatus !== prevStatus || nextName !== r.daeshinman_name) {
+        changed = true;
+        if (serverStatus !== prevStatus && (serverStatus === '매칭완료' || serverStatus === '진행중' || serverStatus === '완료')) {
+          alerts.push({ ...r, daeshinman_name: nextName, status: serverStatus });
+        }
+        return {
+          ...r,
+          status: serverStatus,
+          daeshinman_name: nextName,
+          assigned_to: server.assigned_to ?? r.assigned_to,
+          status_updated_at: server.status_updated_at || r.status_updated_at
+        };
+      }
+      return r;
+    });
+
+    setLocalCanceledMap(localCancelMap);
+
+    if (changed) {
+      localStorage.setItem('hj_reqs', JSON.stringify(next));
+      if (cur === 'home') { renderHomeStats(); renderHomeRecents(); }
+      if (cur === 'myr')  { renderMyr(curFilter); }
+      if (cur === 'myp')  { renderMyPage(); }
+      alerts.forEach(a => notifyReqStatusChange(a, a.status));
+    }
+  } catch {}
+}
+function normalizeStatus(s) {
+  const v = String(s || '').trim();
+  if (!v) return '기사 찾는중';
+  if (['접수', '접수중', '배포대기', '기사 찾는중', '배포완료', '기사배정중', 'DISPATCHING', 'pending', 'dispatched'].includes(v)) return '기사 찾는중';
+  if (['매칭됨', '매칭완료', '수락완료', '배정완료', 'MATCHED', 'accepted'].includes(v)) return '매칭완료';
+  if (['진행중', 'IN_PROGRESS', 'in_progress', '출발중', '도착중'].includes(v)) return '진행중';
+  if (['완료', '서비스완료', 'DONE', 'done'].includes(v)) return '완료';
+  if (['취소', '취소됨', 'CANCELLED', 'cancelled', 'canceled', '고객취소'].includes(v)) return '취소';
+  return v;
+}
+function countByStatus(reqs, status) {
+  return reqs.filter(r => normalizeStatus(r.status) === status).length;
+}
+function saveReq(r) {
+  const a = getReqs();
+  a.unshift({
+    ...r,
+    status: normalizeStatus(r.status),
+    created_at: r.created_at || Date.now(),
+    status_updated_at: r.status_updated_at || Date.now()
+  });
+  localStorage.setItem('hj_reqs', JSON.stringify(a.slice(0,50)));
+}
+
+/* ───── RENDER ───── */
+function statusBadge(s) {
+  const n = normalizeStatus(s);
+  if (n === '기사 찾는중') return `<span class="badge badge-pend">${n}</span>`;
+  if (n === '매칭완료') return `<span class="badge badge-prog">${n}</span>`;
+  if (n === '진행중') return `<span class="badge badge-live">${n}</span>`;
+  if (n === '완료') return `<span class="badge badge-done">${n}</span>`;
+  if (n === '취소') return `<span class="badge badge-cancel">${n}</span>`;
+  return `<span class="badge badge-pend">${n}</span>`;
+}
+
+
+function communityAuthHeaders() {
+  const user = getUser();
+  const headers = {};
+  if (user?.id) headers['X-User-Id'] = String(user.id);
+  return headers;
+}
+
+function withUserId(payload) {
+  const user = getUser();
+  if (!user?.id) return payload;
+  if (!payload || typeof payload !== 'object') return { user_id: String(user.id) };
+  if (!('user_id' in payload)) payload.user_id = String(user.id);
+  return payload;
+}
+
+async function fetchCommunityJson(url, options = {}) {
+  const headers = {
+    ...communityAuthHeaders(),
+    ...(options.headers || {})
+  };
+  const opts = { ...options, headers };
+  const res = await fetch(url, opts);
+  const json = await res.json().catch(() => null);
+  return { res, json };
+}
+
+let _communityCache = [];
+let _communityRenderedPosts = [];
+let _communityPendingPosts = [];
+let _communityPollTimer = null;
+let _communityScrollBound = false;
+let _communityPullStartY = 0;
+let _communityPullArmed = false;
+let _communityMenuPost = null;
+let _communityActivePostId = null;
+
+function getCommunityMetaMap() {
+  try { return JSON.parse(localStorage.getItem('hj_comm_meta') || '{}'); } catch { return {}; }
+}
+
+function setCommunityMetaMap(map) {
+  localStorage.setItem('hj_comm_meta', JSON.stringify(map || {}));
+}
+
+function getCommunityMeta(postId) {
+  const map = getCommunityMetaMap();
+  return map[String(postId)] || { liked: false, likes: 0, comments: 0 };
+}
+
+function updateCommunityMeta(postId, updater) {
+  const map = getCommunityMetaMap();
+  const id = String(postId);
+  const cur = map[id] || { liked: false, likes: 0, comments: 0 };
+  map[id] = updater(cur) || cur;
+  setCommunityMetaMap(map);
+}
+
+function getCommunityCommentsMap() {
+  try { return JSON.parse(localStorage.getItem('hj_comm_comments') || '{}'); } catch { return {}; }
+}
+
+function setCommunityCommentsMap(map) {
+  localStorage.setItem('hj_comm_comments', JSON.stringify(map || {}));
+}
+
+function getCommunityComments(postId) {
+  const map = getCommunityCommentsMap();
+  return Array.isArray(map[String(postId)]) ? map[String(postId)] : [];
+}
+
+function setCommunityComments(postId, items) {
+  const map = getCommunityCommentsMap();
+  map[String(postId)] = Array.isArray(items) ? items : [];
+  setCommunityCommentsMap(map);
+}
+
+function getCommunityCommentCount(postId) {
+  return getCommunityComments(postId).length;
+}
+
+function findCommunityPostById(postId) {
+  const id = String(postId);
+  return _communityRenderedPosts.find(p => String(p.id) === id)
+    || _communityPendingPosts.find(p => String(p.id) === id)
+    || null;
+}
+
+async function loadCommunities(limit = 50) {
+  const { res, json } = await fetchCommunityJson(`${API}/communities?limit=${limit}`);
+  if (!res.ok || !json?.ok || !json?.data?.items) throw new Error(json?.message || '커뮤니티 목록을 불러오지 못했어요');
+  _communityCache = json.data.items.map(c => ({
+    id: String(c.id),
+    name: c.name || '커뮤니티',
+    desc: c.description || '',
+    post_count: Number(c.post_count || 0)
+  }));
+  return _communityCache;
+}
+
+async function loadCommunityPosts() {
+  const target = currentCommunityId === 'all'
+    ? `${API}/posts/latest?limit=20`
+    : `${API}/posts?community_id=${encodeURIComponent(currentCommunityId)}&limit=20`;
+  const { res, json } = await fetchCommunityJson(target);
+  if (!res.ok || !json?.ok || !json?.data?.items) throw new Error(json?.message || '게시글을 불러오지 못했어요');
+  return json.data.items.map(p => ({
+    id: p.id,
+    community_id: String(p.community_id || ''),
+    community_name: p.community_name || '',
+    title: String(p.title || '').replace(/\u200B/g, ''),
+    body: p.body || '',
+    author_id: String(p.author_id || ''),
+    author_name: p.author_name || p.author_id || '익명',
+    created_at: p.created_at || p.updated_at || new Date().toISOString()
+  }));
+}
+
+function formatCommunityTime(ts) {
+  const d = new Date(ts || Date.now());
+  const safe = Number.isFinite(d.getTime()) ? d : new Date();
+  return `${safe.getFullYear()}.${String(safe.getMonth()+1).padStart(2,'0')}.${String(safe.getDate()).padStart(2,'0')} ${String(safe.getHours()).padStart(2,'0')}:${String(safe.getMinutes()).padStart(2,'0')}`;
+}
+
+function communityColorFromName(name) {
+  const palette = ['#5B8DEF','#F97362','#10B981','#7C6AF2','#EC4899','#F59E0B'];
+  const s = String(name || 'A');
+  let n = 0;
+  for (let i = 0; i < s.length; i += 1) n += s.charCodeAt(i);
+  return palette[n % palette.length];
+}
+
+function avatarInitial(name) {
+  const v = String(name || '익명').trim();
+  return v ? v.slice(0, 1) : '익';
+}
+
+function getCommunityNameById(id) {
+  if (id === 'all') return '전체 피드';
+  const hit = _communityCache.find(c => c.id === id);
+  return hit ? hit.name : '커뮤니티';
+}
+
+function renderCommunityList() {
+  const el = document.getElementById('com-list');
+  if (!el) return;
+  const allItem = '<div class="com-d-item ' + (currentCommunityId === 'all' ? 'on' : '') + '" onclick="selectCommunity(\'all\')"><b>전체 피드</b><span>모든 커뮤니티 최신 글</span></div>';
+  const items = _communityCache.map(c => {
+    const on = currentCommunityId === c.id ? 'on' : '';
+    return '<div class="com-d-item ' + on + '" onclick="selectCommunity(\'' + esc(c.id) + '\')"><b>' + esc(c.name) + '</b><span>' + esc(c.desc || '') + (c.post_count ? ' · 글 ' + c.post_count + '개' : '') + '</span></div>';
+  }).join('');
+  el.innerHTML = allItem + items;
+}
+
+function renderCommunityMyAvatar() {
+  const me = getUser()?.nickname || '나';
+  const el = document.getElementById('com-me-avatar');
+  if (!el) return;
+  el.textContent = avatarInitial(me);
+  el.style.background = communityColorFromName(me);
+}
+
+function paintCommunityFeed(posts) {
+  const feed = document.getElementById('com-feed');
+  if (!feed) return;
+  if (!posts.length) {
+    feed.innerHTML = '<div class="empty" style="padding:42px 20px;"><h3>아직 글이 없어요</h3><p>첫 글을 작성해 커뮤니티를 시작해보세요.</p></div>';
+    return;
+  }
+  const meId = String(getUser()?.id || '');
+  feed.innerHTML = posts.map(p => {
+    const author = p.author_name || '익명';
+    const comm = p.community_name || getCommunityNameById(p.community_id);
+    const av = avatarInitial(author);
+    const avColor = communityColorFromName(author);
+    const meta = getCommunityMeta(p.id);
+    const isMine = meId && String(p.author_id || '') === meId;
+    return `
+      <article class="com-card">
+        <div class="com-card-top">
+          <div class="com-author">
+            <div class="com-avatar" style="background:${avColor}">${esc(av)}</div>
+            <div>
+              <div class="com-author-name">${esc(author)}</div>
+              <div class="com-author-sub">${formatCommunityTime(p.created_at)} · ${esc(comm)}</div>
+            </div>
+          </div>
+          <button class="com-follow" type="button" onclick="toast('팔로우 기능은 준비 중이에요')">팔로우</button>
+        </div>
+        ${p.title ? `<div class="com-title">${esc(p.title)}</div>` : ''}
+        <div class="com-body">${esc(p.body || '')}</div>
+        <div class="com-tagline">${esc(comm)} 커뮤니티에서 공유됨</div>
+        <div class="com-actions">
+          <div class="com-action-left">
+            <button class="com-ico" style="border:none;background:none;cursor:pointer;" onclick="togglePostLike('${esc(String(p.id))}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>${meta.likes > 0 ? meta.likes : ''}
+            </button>
+            <button class="com-ico" style="border:none;background:none;cursor:pointer;" onclick="openCommentComposer('${esc(String(p.id))}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>${Math.max(Number(meta.comments || 0), getCommunityCommentCount(p.id)) > 0 ? Math.max(Number(meta.comments || 0), getCommunityCommentCount(p.id)) : ''}
+            </button>
+          </div>
+          <button class="com-more" style="border:none;background:none;cursor:pointer;" onclick="openCommunityPostMenu('${esc(String(p.id))}', ${isMine ? 'true' : 'false'})">•••</button>
+        </div>
+      </article>`;
+  }).join('');
+}
+
+function setupCommunityScrollHandlers() {
+  if (_communityScrollBound) return;
+  const sc = document.getElementById('com-feed-scroll');
+  if (!sc) return;
+  _communityScrollBound = true;
+
+  sc.addEventListener('touchstart', (e) => {
+    if (sc.scrollTop <= 0) {
+      _communityPullStartY = e.touches?.[0]?.clientY || 0;
+      _communityPullArmed = false;
+    }
+  }, { passive: true });
+
+  sc.addEventListener('touchmove', (e) => {
+    if (sc.scrollTop > 0) return;
+    const y = e.touches?.[0]?.clientY || 0;
+    if (y - _communityPullStartY > 70) {
+      _communityPullArmed = true;
+      document.getElementById('com-refresh-hint')?.classList.add('on');
+    }
+  }, { passive: true });
+
+  sc.addEventListener('touchend', async () => {
+    if (_communityPullArmed) {
+      _communityPullArmed = false;
+      document.getElementById('com-refresh-hint')?.classList.remove('on');
+      await renderCommunityHome(true);
+      toast('새로고침 완료');
+    } else {
+      document.getElementById('com-refresh-hint')?.classList.remove('on');
+    }
+  }, { passive: true });
+}
+
+function setCommunityNewBanner(count) {
+  const el = document.getElementById('com-new-banner');
+  if (!el) return;
+  if (!count || count <= 0) {
+    el.classList.remove('on');
+    return;
+  }
+  el.textContent = `새 글 ${count}개`;
+  el.classList.add('on');
+}
+
+async function checkCommunityNewPosts() {
+  if (cur !== 'com') return;
+  if (!_communityRenderedPosts.length) return;
+
+  try {
+    const fresh = await loadCommunityPosts();
+    const oldTop = String(_communityRenderedPosts[0]?.id || '');
+    const newTop = String(fresh[0]?.id || '');
+    if (!oldTop || !newTop || oldTop === newTop) return;
+
+    const sc = document.getElementById('com-feed-scroll');
+    const idx = fresh.findIndex(p => String(p.id) === oldTop);
+    const count = idx > 0 ? idx : 1;
+    if (sc && sc.scrollTop <= 30) {
+      _communityRenderedPosts = fresh;
+      paintCommunityFeed(_communityRenderedPosts);
+      setCommunityNewBanner(0);
+    } else {
+      _communityPendingPosts = fresh.slice(0, count);
+      setCommunityNewBanner(_communityPendingPosts.length);
+    }
+  } catch {}
+}
+
+function applyPendingCommunityPosts() {
+  if (!_communityPendingPosts.length) return;
+  const map = {};
+  const merged = [..._communityPendingPosts, ..._communityRenderedPosts].filter(p => {
+    const k = String(p.id);
+    if (map[k]) return false;
+    map[k] = true;
+    return true;
+  });
+  _communityRenderedPosts = merged;
+  _communityPendingPosts = [];
+  paintCommunityFeed(_communityRenderedPosts);
+  setCommunityNewBanner(0);
+  const sc = document.getElementById('com-feed-scroll');
+  if (sc) sc.scrollTop = 0;
+}
+
+async function renderCommunityHome(force = false) {
+  const feed = document.getElementById('com-feed');
+  if (feed && !force) feed.innerHTML = '<div class="empty" style="padding:40px 20px;"><p>불러오는 중...</p></div>';
+
+  try {
+    await loadCommunities();
+    if (currentCommunityId !== 'all' && !_communityCache.some(c => c.id === currentCommunityId)) currentCommunityId = 'all';
+    renderCommunityList();
+    renderCommunityMyAvatar();
+    setupCommunityScrollHandlers();
+
+    const titleEl = document.getElementById('com-title');
+    if (titleEl) titleEl.textContent = currentCommunityId === 'all' ? '커뮤니티' : getCommunityNameById(currentCommunityId);
+
+    const posts = await loadCommunityPosts();
+    _communityRenderedPosts = posts;
+    _communityPendingPosts = [];
+    setCommunityNewBanner(0);
+    paintCommunityFeed(_communityRenderedPosts);
+
+    if (!_communityPollTimer) {
+      _communityPollTimer = setInterval(() => { checkCommunityNewPosts(); }, 10000);
+    }
+  } catch (e) {
+    if (feed) feed.innerHTML = '<div class="empty" style="padding:40px 20px;"><h3>커뮤니티를 불러오지 못했어요</h3><p>네트워크 상태를 확인해 주세요.</p></div>';
+    toast(String(e?.message || '커뮤니티 로딩 실패'));
+  }
+}
+
+function togglePostLike(postId) {
+  updateCommunityMeta(postId, (cur) => {
+    const liked = !cur.liked;
+    const likes = Math.max(0, Number(cur.likes || 0) + (liked ? 1 : -1));
+    return { ...cur, liked, likes };
+  });
+  paintCommunityFeed(_communityRenderedPosts);
+}
+
+function getCurrentCommentPost() {
+  return findCommunityPostById(_communityActivePostId);
+}
+
+function renderCommunityCommentScreen() {
+  const post = getCurrentCommentPost();
+  const postBox = document.getElementById('comc-post');
+  const listEl = document.getElementById('comc-list');
+  const emptyEl = document.getElementById('comc-empty');
+  const headEl = document.getElementById('comc-header-title');
+  if (!post || !postBox || !listEl || !emptyEl) return;
+
+  const comm = post.community_name || getCommunityNameById(post.community_id);
+  if (headEl) headEl.textContent = comm || '댓글';
+
+  const author = post.author_name || '익명';
+  const av = avatarInitial(author);
+  const avColor = communityColorFromName(author);
+
+  postBox.innerHTML = `
+    <article class="com-card" style="margin:0;padding:0;border-bottom:none;">
+      <div class="com-card-top">
+        <div class="com-author">
+          <div class="com-avatar" style="background:${avColor}">${esc(av)}</div>
+          <div>
+            <div class="com-author-name">${esc(author)}</div>
+            <div class="com-author-sub">${formatCommunityTime(post.created_at)} · ${esc(comm)}</div>
+          </div>
+        </div>
+      </div>
+      ${post.title ? `<div class="com-title">${esc(post.title)}</div>` : ''}
+      <div class="com-body">${esc(post.body || '')}</div>
+    </article>`;
+
+  const comments = getCommunityComments(post.id);
+  if (!comments.length) {
+    listEl.innerHTML = '';
+    emptyEl.style.display = 'block';
+  } else {
+    emptyEl.style.display = 'none';
+    listEl.innerHTML = comments.map(c => `
+      <div class="comc-item">
+        <div class="comc-item-top">
+          <span class="com-avatar" style="width:28px;height:28px;font-size:12px;background:${communityColorFromName(c.author_name)}">${esc(avatarInitial(c.author_name || '나'))}</span>
+          <div>
+            <div class="comc-item-name">${esc(c.author_name || '익명')}</div>
+            <div class="comc-item-ts">${formatCommunityTime(c.created_at)}</div>
+          </div>
+        </div>
+        <div class="comc-item-body">${esc(c.body || '')}</div>
+      </div>
+    `).join('');
+  }
+
+  updateCommunityCommentSubmitState();
+}
+
+function openCommentComposer(postId) {
+  const post = findCommunityPostById(postId);
+  if (!post) {
+    toast('게시글을 찾을 수 없어요');
+    return;
+  }
+  _communityActivePostId = String(postId);
+  goTo('com-comment');
+}
+
+function updateCommunityCommentSubmitState() {
+  const input = document.getElementById('comc-input');
+  const send = document.getElementById('comc-send');
+  if (!input || !send) return;
+  const on = String(input.value || '').trim().length > 0;
+  send.classList.toggle('off', !on);
+}
+
+let _commentFocusLock = false;
+
+function keepCommentPostVisible() {
+  if (cur !== 'com-comment') return;
+  const sc = document.getElementById('comc-scroll');
+  const post = document.getElementById('comc-post');
+  if (!sc || !post) return;
+
+  // Keep original post pinned at top while keyboard is open.
+  sc.scrollTop = 0;
+  post.scrollIntoView({ block: 'start', inline: 'nearest' });
+}
+function submitCommunityComment() {
+  const post = getCurrentCommentPost();
+  if (!post) return;
+  const input = document.getElementById('comc-input');
+  if (!input) return;
+  const body = String(input.value || '').trim();
+  if (!body) {
+    toast('댓글을 입력해 주세요');
+    return;
+  }
+
+  const user = getUser();
+  const items = getCommunityComments(post.id);
+  items.unshift({
+    id: `lc_${Date.now()}`,
+    author_id: String(user?.id || ''),
+    author_name: user?.nickname || '나',
+    body,
+    created_at: new Date().toISOString()
+  });
+  setCommunityComments(post.id, items);
+  updateCommunityMeta(post.id, (cur) => ({ ...cur, comments: items.length }));
+
+  input.value = '';
+  updateCommunityCommentSubmitState();
+  renderCommunityCommentScreen();
+  paintCommunityFeed(_communityRenderedPosts);
+}
+
+function closeCommunityPostMenu(e) {
+  const modal = document.getElementById('com-post-menu-modal');
+  if (!modal) return;
+  if (e && e.target !== modal) return;
+  modal.classList.remove('on');
+  _communityMenuPost = null;
+}
+
+function openCommunityPostMenu(postId, isMine) {
+  _communityMenuPost = { postId: String(postId), isMine: !!isMine };
+  const actions = document.getElementById('com-post-menu-actions');
+  if (!actions) return;
+  if (isMine) {
+    actions.innerHTML = `
+      <button class="com-menu-btn" type="button" onclick="editCommunityPost()">수정</button>
+      <button class="com-menu-btn danger" type="button" onclick="deleteCommunityPost()">삭제</button>
+      <button class="com-menu-btn" type="button" onclick="closeCommunityPostMenu()">취소</button>`;
+  } else {
+    actions.innerHTML = `
+      <button class="com-menu-btn danger" type="button" onclick="reportCommunityPost()">신고하기</button>
+      <button class="com-menu-btn" type="button" onclick="closeCommunityPostMenu()">취소</button>`;
+  }
+  document.getElementById('com-post-menu-modal')?.classList.add('on');
+}
+
+async function editCommunityPost() {
+  if (!_communityMenuPost?.postId) return;
+  const post = _communityRenderedPosts.find(p => String(p.id) === _communityMenuPost.postId);
+  if (!post) return;
+  const title = prompt('제목 수정 (비워두면 제목 없음)', post.title || '') ?? '';
+  const body = prompt('본문 수정', post.body || '') ?? '';
+  if (!String(body).trim()) { toast('본문은 비울 수 없어요'); return; }
+
+  try {
+    const payload = withUserId({ body: String(body).trim() });
+    if (String(title).trim()) payload.title = String(title).trim();
+    const { res, json } = await fetchCommunityJson(`${API}/posts/${encodeURIComponent(_communityMenuPost.postId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok || !json?.ok) throw new Error(json?.message || json?.error || '수정 실패');
+    closeCommunityPostMenu();
+    await renderCommunityHome(true);
+    toast('수정됐어요');
+  } catch (e) {
+    toast(String(e?.message || '수정 실패'));
+  }
+}
+
+async function deleteCommunityPost() {
+  if (!_communityMenuPost?.postId) return;
+  if (!confirm('이 글을 삭제할까요?')) return;
+  try {
+    const payload = withUserId({});
+    const { res, json } = await fetchCommunityJson(`${API}/posts/${encodeURIComponent(_communityMenuPost.postId)}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok || !json?.ok) throw new Error(json?.message || json?.error || '삭제 실패');
+    closeCommunityPostMenu();
+    await renderCommunityHome(true);
+    toast('삭제됐어요');
+  } catch (e) {
+    toast(String(e?.message || '삭제 실패'));
+  }
+}
+
+function reportCommunityPost() {
+  closeCommunityPostMenu();
+  toast('신고가 접수됐어요');
+}
+
+function openCommunityDrawer() {
+  document.getElementById('com-drawer')?.classList.add('on');
+  document.getElementById('com-overlay')?.classList.add('on');
+}
+
+function closeCommunityDrawer() {
+  document.getElementById('com-drawer')?.classList.remove('on');
+  document.getElementById('com-overlay')?.classList.remove('on');
+}
+
+function toggleCommunityDrawer() {
+  const on = document.getElementById('com-drawer')?.classList.contains('on');
+  if (on) closeCommunityDrawer();
+  else openCommunityDrawer();
+}
+
+function selectCommunity(id) {
+  currentCommunityId = id || 'all';
+  closeCommunityDrawer();
+  renderCommunityHome(true);
+}
+
+function closeCommunityPostPicker(e) {
+  const modal = document.getElementById('com-pick-modal');
+  if (!modal) return;
+  if (e && e.target !== modal) return;
+  modal.classList.remove('on');
+}
+
+async function openCommunityPostPicker() {
+  const user = getUser();
+  if (!user?.id) {
+    toast('로그인 후 글을 작성할 수 있어요');
+    return;
+  }
+
+  try {
+    if (!_communityCache.length) await loadCommunities();
+    const list = document.getElementById('com-pick-list');
+    if (list) {
+      list.innerHTML = _communityCache.map(c =>
+        `<button type="button" class="com-pick-item" onclick="pickCommunityForPost('${esc(c.id)}')"><b>${esc(c.name)}</b><span>${esc(c.desc || '')}</span></button>`
+      ).join('');
+    }
+    document.getElementById('com-pick-modal')?.classList.add('on');
+  } catch (e) {
+    toast(String(e?.message || '커뮤니티 목록을 불러오지 못했어요'));
+  }
+}
+
+function pickCommunityForPost(id) {
+  currentCommunityId = String(id || '');
+  closeCommunityPostPicker();
+  resetCommunityComposer();
+  goTo('com-write');
+}
+
+function updateCommunityComposerState() {
+  const body = (document.getElementById('com-write-body')?.value || '').trim();
+  const btn = document.getElementById('com-write-submit');
+  if (!btn) return;
+  btn.classList.toggle('on', body.length > 0);
+}
+
+function updateCommunityCreateState() {
+  const name = (document.getElementById('com-create-name')?.value || '').trim();
+  const desc = (document.getElementById('com-create-desc')?.value || '').trim();
+  const btn = document.getElementById('com-create-submit');
+  if (btn) btn.classList.toggle('on', name.length > 0);
+  const pv = document.getElementById('com-create-preview');
+  if (pv) pv.innerHTML = `<b>${esc(name || '미리보기: 커뮤니티 이름')}</b><span>${esc(desc || '커뮤니티 소개가 이 위치에 표시됩니다.')}</span>`;
+}
+
+function toggleCreateTag(el) { el.classList.toggle('on'); }
+
+function resetCommunityComposer() {
+  const title = document.getElementById('com-write-title');
+  const body = document.getElementById('com-write-body');
+  if (title) title.value = '';
+  if (body) body.value = '';
+  updateCommunityComposerState();
+}
+
+function resetCommunityCreateForm() {
+  const name = document.getElementById('com-create-name');
+  const desc = document.getElementById('com-create-desc');
+  if (name) name.value = '';
+  if (desc) desc.value = '';
+  document.querySelectorAll('.create-chip.on').forEach(c => c.classList.remove('on'));
+  updateCommunityCreateState();
+}
+
+function openCreateCommunity() {
+  const user = getUser();
+  if (!user?.id) { toast('로그인 후 커뮤니티를 만들 수 있어요'); return; }
+  resetCommunityCreateForm();
+  goTo('com-create');
+}
+
+function openCreatePost() { openCommunityPostPicker(); }
+
+async function submitCommunityPost() {
+  const title = (document.getElementById('com-write-title')?.value || '').trim();
+  const body = (document.getElementById('com-write-body')?.value || '').trim();
+  if (!body) { toast('본문을 입력해 주세요'); return; }
+  try {
+    const user = getUser();
+    const payloadBase = { community_id: currentCommunityId, title: title || '\u200B', body, author_name: user?.nickname || '' };
+    const payload = withUserId(payloadBase);
+    const { res, json } = await fetchCommunityJson(`${API}/posts`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    if (!res.ok || !json?.ok) throw new Error(json?.message || json?.error || '글 등록 실패');
+    goTo('com');
+    await renderCommunityHome(true);
+    toast('게시글이 등록됐어요');
+  } catch (e) {
+    toast(String(e?.message || '글 등록 실패'));
+  }
+}
+
+function renderHomeStats() {
+  const rs = getReqs().filter(r => normalizeStatus(r.status) !== '\uCDE8\uC18C');
+  document.getElementById('stat-total').textContent = rs.length;
+  document.getElementById('stat-pend').textContent  = countByStatus(rs, '기사 찾는중');
+  document.getElementById('stat-done').textContent  = countByStatus(rs, '완료');
+}
+
+function renderHomeRecents() {
+  const rs  = getReqs().filter(r => normalizeStatus(r.status) !== '취소').slice(0,3);
+  const el  = document.getElementById('home-recents');
+  if (!rs.length) {
+    el.innerHTML = '<div style="padding:20px 16px;text-align:center;font-size:14px;color:var(--text-3);">아직 요청이 없어요. 필요한 일이 생기면 해죠에게 맡겨보세요</div>';
+    return;
+  }
+  el.innerHTML = rs.map(r=>`
+    <div class="rq-item" onclick="goTo('myr')">
+      <div class="rq-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+      <div class="rq-info">
+        <div class="rq-iss">${esc(r.issue)}</div>
+        <div class="rq-meta">${esc(r.location)} · ${r.ts}</div>
+      </div>
+      ${statusBadge(r.status)}
+    </div>`).join('');
+}
+
+function syncMyrFilterChips() {
+  document.querySelectorAll('#filter-bar .chip').forEach(c => {
+    c.classList.toggle('on', c.dataset.f === curFilter);
+  });
+}
+
+function setFilter(el, f) {
+  curFilter = f;
+  syncMyrFilterChips();
+  renderMyr(f);
+}
+
+function renderMyr(f) {
+  const allRs = getReqs().filter(r => normalizeStatus(r.status) !== '취소');
+  const active = allRs
+    .filter(r => !['완료','취소'].includes(normalizeStatus(r.status)))
+    .sort((a, b) => {
+      const pa = livePriority(normalizeStatus(a.status));
+      const pb = livePriority(normalizeStatus(b.status));
+      if (pa !== pb) return pa - pb;
+      const ta = Number(a.status_updated_at || a.created_at || 0) || Date.parse(String(a.status_updated_at || a.created_at || 0)) || 0;
+      const tb = Number(b.status_updated_at || b.created_at || 0) || Date.parse(String(b.status_updated_at || b.created_at || 0)) || 0;
+      return tb - ta;
+    })[0] || null;
+  renderMyrLive(active);
+
+  let rs = allRs;
+  if (f !== 'all') rs = rs.filter(r => normalizeStatus(r.status) === f);
+  const el = document.getElementById('myr-list');
+
+  if (!rs.length) {
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+        <h3>${f==='all'?'아직 요청이 없어요':'해당 요청이 없어요'}</h3>
+        <p>${f==='all'?'필요한 일이 생기면 해죠에게 바로 맡겨보세요':'다른 상태를 선택해보세요'}</p>
+        ${f==='all'?'<button class="btn btn-orange" style="width:160px;height:44px;font-size:14px;" onclick="goTo(\'req\')">첫 요청하기</button>':''}
+      </div>`;
+    return;
+  }
+
+  el.innerHTML = rs.map(r=>`
+    <div class="myr-card">
+      <div class="myr-top">
+        <div class="myr-iss">${esc(r.issue)}</div>
+        ${statusBadge(r.status)}
+      </div>
+      <div class="myr-meta">
+        <div class="myr-m">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          ${esc(r.location)}
+        </div>
+        <div class="myr-m">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          ${r.ts}
+        </div>
+      </div>
+      <div class="myr-foot">
+        <div class="myr-id">요청번호 #${r.id}</div>
+        <div class="myr-bdg">${Number(r.budget_amount).toLocaleString()}원</div>
+      </div>
+      ${renderMyrCardActions(r)}
+    </div>`).join('');
+}
+
+function renderMyrCardActions(r) {
+  const s = normalizeStatus(r.status);
+  const reqId = Number(r.id) || 0;
+  if (s === '매칭완료' || s === '진행중') {
+    return `
+      <div class="myr-live-actions" style="margin-top:10px;">
+        <button class="btn btn-orange" onclick="openChat(${reqId})">채팅하기</button>
+        <button class="btn btn-outline" onclick="callRider(${reqId})">전화하기</button>
+        <button class="btn btn-outline" onclick="cancelReq(${reqId})">요청 취소하기</button>
+      </div>`;
+  }
+  return '';
+}
+
+function livePriority(status) {
+  const s = normalizeStatus(status);
+  if (s === '진행중') return 0;
+  if (s === '매칭완료') return 1;
+  if (s === '기사 찾는중') return 2;
+  return 9;
+}
+
+function riderTestLocText(req) {
+  const seq = ['고객님께 출발했어요', '현재 위치(테스트): 약 1.2km', '현재 위치(테스트): 약 700m', '현재 위치(테스트): 약 300m'];
+  const i = Math.floor(Date.now() / 12000) % seq.length;
+  return seq[i];
+}
+
+function isPendingTooLong(req) {
+  if (!req) return false;
+  const raw = req?.created_at || req?.requested_at || req?.status_updated_at || 0;
+  const base = Number(raw) || Date.parse(String(raw)) || 0;
+  if (!Number.isFinite(base) || base <= 0) return false;
+  return (Date.now() - base) > (5 * 60 * 1000);
+}
+
+function cancelReq(reqId) {
+  const n = Number(reqId);
+  if (!Number.isFinite(n)) return;
+
+  const user = getUser();
+  if (!user?.id) {
+    toast('로그인 후 취소할 수 있어요');
+    return;
+  }
+
+  const all = getReqs();
+  const idx = all.findIndex(r => Number(r.id) === n);
+  if (idx < 0) return;
+
+  const st = normalizeStatus(all[idx].status);
+  if (st === '진행중' || st === '완료') {
+    toast('이미 진행된 요청은 취소할 수 없어요');
+    return;
+  }
+  if (!confirm('이 요청을 취소할까요?')) return;
+
+  // UX 우선: 로컬에서 즉시 취소 표시
+  markReqLocallyCanceled(n);
+  all[idx] = { ...all[idx], status: '취소', status_updated_at: Date.now() };
+  localStorage.setItem('hj_reqs', JSON.stringify(all));
+  if (cur === 'home') renderHomeRecents();
+  if (cur === 'myr') renderMyr(curFilter);
+  if (cur === 'myp') renderMyPage();
+  toast('요청이 취소됐어요');
+
+  fetch(`${API}/requests/cancel`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      user_id: String(user.id),
+      request_id: n
+    })
+  })
+    .then((res) => res.json().catch(() => null))
+    .then((json) => {
+      if (!json || json.ok !== true) {
+        toast('서버 취소 반영이 지연되고 있어요');
+        return;
+      }
+      if (json.changed === false) {
+        // 이미 취소됨/없는 ID: 서버 최신 상태 재동기화
+        syncReqListFromServer(true);
+        syncReqStatuses(true);
+      }
+    })
+    .catch(() => {
+      toast('네트워크로 서버 취소 반영이 지연되고 있어요');
+    });
+}
+function renderMyrLive(req) {
+  const el = document.getElementById('myr-live');
+  if (!el) return;
+  if (!req) { el.innerHTML = ''; return; }
+
+  const s = normalizeStatus(req.status);
+  const id = esc(req.id);
+  const rider = esc(req.daeshinman_name || '배정된 대신맨');
+  if (s === '기사 찾는중') {
+    const delayed = isPendingTooLong(req);
+    el.innerHTML = `
+      <div class="myr-live finding">
+        <div class="myr-live-top">
+          <div class="myr-live-title">${delayed ? '매칭이 조금 지연되고 있어요' : '대신맨 찾는 중!'}</div>
+          <span class="badge badge-pend">기사 찾는중</span>
+        </div>
+        <div class="myr-live-sub">${delayed ? `요청 #${id} · 아직 가능한 대신맨을 찾는 중이에요. 잠시만 기다려주세요.` : `요청 #${id} · 가까운 대신맨에게 요청을 전달하고 있어요.`}</div>
+        <div class="myr-live-line"><div class="myr-live-bar"></div></div>
+        <button class="btn btn-outline myr-live-btn" onclick="openTrack(${Number(req.id) || 0})">실시간 위치 보기</button>
+        <button class="btn btn-outline myr-live-btn" onclick="cancelReq(${Number(req.id) || 0})">요청 취소하기</button>
+      </div>`;
+    return;
+  }
+
+  const isMoving = s === '진행중';
+  el.innerHTML = `
+    <div class="myr-live">
+      <div class="myr-live-top">
+        <div class="myr-live-title">${isMoving ? '대신맨 이동 중' : '매칭 완료'}</div>
+        ${statusBadge(s)}
+      </div>
+      <div class="myr-live-sub">요청 #${id} · 담당 대신맨: <b>${rider}</b></div>
+      <div class="myr-live-sub" style="margin-top:4px;">${riderTestLocText(req)}</div>
+      <div class="myr-live-meta">
+        <span class="myr-live-tag">${esc(req.location || '위치 미입력')}</span>
+        <span class="myr-live-tag">${esc(req.issue || '요청')}</span>
+      </div>
+      <div class="myr-live-actions">
+        <button class="btn btn-orange" onclick="openChat(${Number(req.id) || 0})">채팅하기</button>
+        <button class="btn btn-outline" onclick="callRider(${Number(req.id) || 0})">전화하기</button>
+        <button class="btn btn-outline" onclick="cancelReq(${Number(req.id) || 0})">요청 취소하기</button>
+      </div>
+    </div>`;
+}
+
+function openTrack(reqId) {
+  trackReqId = Number(reqId) || null;
+  goTo('track');
+}
+
+function openChat(reqId) {
+  const n = Number(reqId);
+  if (Number.isFinite(n)) trackReqId = n;
+  goTo('chat');
+}
+
+function callRider(reqId) {
+  const n = Number(reqId);
+  const req = getReqs().find(r => Number(r.id) === n);
+  if (!req) { toast('\uC694\uCCAD \uC815\uBCF4\uB97C \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694'); return; }
+  const raw = req.daeshinman_phone || req.rider_phone || req.driver_phone || req.partner_phone || '';
+  const phone = String(raw).replace(/[^0-9+]/g, '');
+  if (!phone) { toast('\uAE30\uC0AC\uB2D8 \uC5F0\uB77D\uCC98\uAC00 \uC544\uC9C1 \uC5C6\uC5B4\uC694'); return; }
+  window.location.href = `tel:${phone}`;
+}
+
+function getTrackReq() {
+  const rs = getReqs();
+  if (!rs.length) return null;
+  if (trackReqId) {
+    const hit = rs.find(r => Number(r.id) === Number(trackReqId));
+    if (hit) return hit;
+  }
+  return rs.find(r => !['완료','취소'].includes(normalizeStatus(r.status))) || rs[0];
+}
+
+function toNum(v, d=0){ const n = Number(v); return Number.isFinite(n) ? n : d; }
+
+function getTestRiderPos(req, me) {
+  const riderLat = toNum(req?.rider_lat, NaN);
+  const riderLng = toNum(req?.rider_lng, NaN);
+  if (Number.isFinite(riderLat) && Number.isFinite(riderLng)) return [riderLat, riderLng];
+  const base = Number(req?.id || 1) % 7;
+  const t = (Date.now() / 1000) % 200;
+  const shift = (200 - t) / 200;
+  const lat = (me?.[0] || 37.4979) + (0.006 + base * 0.0004) * shift;
+  const lng = (me?.[1] || 126.8868) + (0.004 + base * 0.0003) * shift;
+  return [lat, lng];
+}
+
+function renderTrackPanel(req, mePos, riderPos) {
+  const el = document.getElementById('track-panel');
+  if (!el) return;
+  const s = normalizeStatus(req?.status);
+  const rider = esc(req?.daeshinman_name || '기사님 배정 대기');
+  const loc = esc(req?.location || '위치 미입력');
+  const issue = esc(req?.issue || '요청');
+  const eta = s === '기사 찾는중' ? '배정 대기 중' : (s === '진행중' ? '도착 예정 (테스트): 약 4분' : '출발 준비 중');
+  el.innerHTML = `
+    <div class="track-top">
+      <div class="track-title">요청 #${esc(req?.id || '-')} · ${s}</div>
+      ${statusBadge(s)}
+    </div>
+    <div class="track-sub">기사님: <b>${rider}</b></div>
+    <div class="track-sub">현재 상태: ${eta}</div>
+    <div class="track-chips">
+      <span class="track-chip">${loc}</span>
+      <span class="track-chip">${issue}</span>
+      <span class="track-chip">고객 (${mePos[0].toFixed(4)}, ${mePos[1].toFixed(4)})</span>
+      <span class="track-chip">기사님 (${riderPos[0].toFixed(4)}, ${riderPos[1].toFixed(4)})</span>
+    </div>`;
+}
+
+function ensureTrackMap(center) {
+  if (!window.L) return false;
+  if (!trackMap) {
+    trackMap = L.map('track-map', { zoomControl: false }).setView(center, 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(trackMap);
+    L.control.zoom({ position: 'topright' }).addTo(trackMap);
+  }
+  return true;
+}
+
+function renderTrackMap(req) {
+  const panel = document.getElementById('track-panel');
+  if (!req) {
+    if (panel) panel.innerHTML = '<div class="track-title">진행 중인 요청이 없어요</div>';
+    return;
+  }
+  const fallback = [37.4979, 126.8868];
+  const mePos = lastTrackMe || [toNum(req?.customer_lat, fallback[0]), toNum(req?.customer_lng, fallback[1])];
+  const riderPos = getTestRiderPos(req, mePos);
+
+  if (!ensureTrackMap(mePos)) {
+    if (panel) panel.innerHTML = '<div class="track-title">지도를 불러오지 못했어요</div>';
+    return;
+  }
+
+  if (!trackMeMarker) {
+    trackMeMarker = L.marker(mePos).addTo(trackMap).bindPopup('고객 위치');
+  } else {
+    trackMeMarker.setLatLng(mePos);
+  }
+  if (!trackRiderMarker) {
+    trackRiderMarker = L.marker(riderPos).addTo(trackMap).bindPopup('기사님 위치(테스트)');
+  } else {
+    trackRiderMarker.setLatLng(riderPos);
+  }
+
+  const bounds = L.latLngBounds([mePos, riderPos]).pad(0.3);
+  trackMap.fitBounds(bounds, { animate: true, duration: 0.5 });
+  renderTrackPanel(req, mePos, riderPos);
+}
+
+function renderTrackScreen() {
+  const req = getTrackReq();
+  renderTrackMap(req);
+  if (navigator?.geolocation) {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      lastTrackMe = [pos.coords.latitude, pos.coords.longitude];
+      renderTrackMap(getTrackReq());
+    }, () => {}, { enableHighAccuracy: true, timeout: 3000, maximumAge: 7000 });
+  }
+}
+
+/* ───── MY PAGE ───── */
+function renderMyPage() {
+  const user = getUser();
+  const profile = getProfile() || {};
+  const rs = getReqs().filter(r => normalizeStatus(r.status) !== '??');
+
+  const profileEl = document.getElementById('myp-profile');
+  if (user) {
+    profileEl.innerHTML = `
+      <div class="myp-avatar">
+        <svg class="myp-avatar-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </div>
+      <div class="myp-info">
+        <div class="myp-name">${esc(profile?.name || user.nickname)}</div>
+        <div class="myp-badge">
+          <svg width="11" height="10" viewBox="0 0 22 20" fill="#191919"><path fill-rule="evenodd" clip-rule="evenodd" d="M11 0C4.925 0 0 3.766 0 8.41c0 3.005 1.94 5.644 4.855 7.19l-.99 3.675c-.088.326.274.588.555.39L9.22 16.76A13.18 13.18 0 0 0 11 16.82c6.075 0 11-3.766 11-8.41S17.075 0 11 0z"/></svg>
+          ??? ???
+        </div>
+      </div>
+      <button onclick="openProfModal()" style="background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.3);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;flex-shrink:0;">
+        ??
+      </button>`;
+  } else {
+    profileEl.innerHTML = `
+      <div class="myp-avatar">
+        <svg class="myp-avatar-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </div>
+      <div class="myp-info">
+        <div class="myp-name" style="font-size:16px;">????? ? ??? ?????</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.5);margin-bottom:10px;">?? ?? ??, ?? ??, ?? ????? ? ??</div>
+        <button class="myp-login-btn" onclick="goToLogin()">???? ???</button>
+      </div>`;
+  }
+
+  document.getElementById('myp-stats').innerHTML = `
+    <div class="myp-stat"><div class="myp-stat-n">${rs.length}</div><div class="myp-stat-l">? ??</div></div>
+    <div class="myp-stat"><div class="myp-stat-n">${countByStatus(rs, '?? ???')}</div><div class="myp-stat-l">?? ???</div></div>
+    <div class="myp-stat"><div class="myp-stat-n">${countByStatus(rs, '????')}</div><div class="myp-stat-l">????</div></div>
+    <div class="myp-stat"><div class="myp-stat-n">${countByStatus(rs, '???')}</div><div class="myp-stat-l">???</div></div>
+    <div class="myp-stat"><div class="myp-stat-n">${countByStatus(rs, '??')}</div><div class="myp-stat-l">??</div></div>`;
+
+  if (user && profileEl) {
+    const avatarWrap = profileEl.querySelector('.myp-avatar');
+    const badgeEl = profileEl.querySelector('.myp-badge');
+    if (avatarWrap && profile?.avatar_url) {
+      avatarWrap.innerHTML = '<img src="' + esc(profile.avatar_url) + '" alt="profile">';
+    }
+    if (badgeEl && profile?.bio) {
+      const bioEl = document.createElement('div');
+      bioEl.className = 'myp-bio';
+      bioEl.textContent = profile.bio;
+      badgeEl.parentNode.insertBefore(bioEl, badgeEl);
+    }
+  }
+
+  const postCntEl = document.getElementById('myp-comm-post-count');
+  const commentCntEl = document.getElementById('myp-comm-comment-count');
+  if (postCntEl && commentCntEl) {
+    if (!user?.id) {
+      postCntEl.textContent = '0?';
+      commentCntEl.textContent = '0?';
+    } else {
+      const posts = getMyCommunityPosts(user);
+      const comments = getMyCommunityComments(user);
+      postCntEl.textContent = posts.length + '?';
+      commentCntEl.textContent = comments.length + '?';
+    }
+  }
+
+  const authEl = document.getElementById('myp-auth-section');
+  if (user) {
+    authEl.innerHTML = `
+      <div class="myp-item myp-logout" onclick="doLogout()">
+        <div class="myp-item-ic" style="background:#FFF5F5;color:#E53E3E">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </div>
+        <div class="myp-item-txt"><b style="color:#E53E3E">????</b></div>
+      </div>`;
+  } else {
+    authEl.innerHTML = `
+      <div class="myp-item" onclick="goToLogin()">
+        <div class="myp-item-ic" style="background:#FFF8E1;color:#E65100">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+        </div>
+        <div class="myp-item-txt"><b>???</b><span>??? ???? ????</span></div>
+        <div class="myp-item-arr"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>`;
+  }
+}
+
+function getMyCommunityPosts(user) {
+  if (!user?.id) return [];
+  const uid = String(user.id);
+  const uniq = {};
+  const list = [...(_communityRenderedPosts || []), ...(_communityPendingPosts || [])].filter((p) => {
+    const id = String(p?.id || '');
+    if (!id || uniq[id]) return false;
+    uniq[id] = true;
+    return String(p?.author_id || '') === uid;
+  });
+  list.sort((a, b) => new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime());
+  return list;
+}
+
+function getMyCommunityComments(user) {
+  if (!user?.id) return [];
+  const uid = String(user.id);
+  const commentsMap = getCommunityCommentsMap();
+  const rows = [];
+  Object.entries(commentsMap).forEach(([postId, arr]) => {
+    if (!Array.isArray(arr)) return;
+    const post = findCommunityPostById(postId);
+    arr.forEach((it) => {
+      if (String(it?.author_id || '') !== uid) return;
+      rows.push({
+        ...it,
+        postId: String(postId),
+        postTitle: String(post?.title || '').replace(/\u200B/g, '') || '?? ??',
+        communityName: post?.community_name || getCommunityNameById(post?.community_id || 'all')
+      });
+    });
+  });
+  rows.sort((a, b) => new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime());
+  return rows;
+}
+
+function openMyActivityTarget(postId) {
+  closeMyActivityModal();
+  openCommentComposer(postId);
+}
+
+function renderMyActivityList(type) {
+  const titleEl = document.getElementById('my-activity-title');
+  const descEl = document.getElementById('my-activity-desc');
+  const listEl = document.getElementById('my-activity-list');
+  const user = getUser();
+  if (!titleEl || !descEl || !listEl) return;
+
+  if (!user?.id) {
+    titleEl.textContent = '? ???? ??';
+    descEl.textContent = '??? ? ?? ??? ??? ? ???.';
+    listEl.innerHTML = '<div class="act-empty">??? ? ??? ???.</div>';
+    return;
+  }
+
+  if (type === 'comments') {
+    const rows = getMyCommunityComments(user);
+    titleEl.textContent = '?? ? ??';
+    descEl.textContent = '?? ??? ?? ' + rows.length + '?';
+    if (!rows.length) {
+      listEl.innerHTML = '<div class="act-empty">?? ??? ??? ???.</div>';
+      return;
+    }
+    listEl.innerHTML = rows.slice(0, 50).map((it) => {
+      const body = esc(String(it.body || '').trim() || '(?? ??)');
+      const title = esc(it.postTitle || '?? ??');
+      const comm = esc(it.communityName || '????');
+      return '<button type="button" class="act-item" onclick="openMyActivityTarget(\'' + esc(it.postId) + '\')"><b>' + body + '</b><span>' + title + ' ? ' + comm + ' ? ' + formatCommunityTime(it.created_at) + '</span></button>';
+    }).join('');
+    return;
+  }
+
+  const posts = getMyCommunityPosts(user);
+  titleEl.textContent = '?? ? ?';
+  descEl.textContent = '?? ??? ? ' + posts.length + '?';
+  if (!posts.length) {
+    listEl.innerHTML = '<div class="act-empty">?? ??? ?? ???.</div>';
+    return;
+  }
+  listEl.innerHTML = posts.slice(0, 50).map((p) => {
+    const title = esc(String(p.title || '').replace(/\u200B/g, '') || '?? ??');
+    const body = esc(String(p.body || '').trim() || '(?? ??)');
+    const comm = esc(p.community_name || getCommunityNameById(p.community_id));
+    return '<button type="button" class="act-item" onclick="openMyActivityTarget(\'' + esc(p.id) + '\')"><b>' + title + '</b><span>' + body + ' ? ' + comm + ' ? ' + formatCommunityTime(p.created_at) + '</span></button>';
+  }).join('');
+}
+
+function openMyActivityModal(type) {
+  _myActivityType = type === 'comments' ? 'comments' : 'posts';
+  renderMyActivityList(_myActivityType);
+  document.getElementById('my-activity-modal')?.classList.add('on');
+}
+
+function closeMyActivityModal(e) {
+  const modal = document.getElementById('my-activity-modal');
+  if (!modal) return;
+  if (e && e.target !== modal) return;
+  modal.classList.remove('on');
+}
+
+function getProfile() {
+  try { return JSON.parse(localStorage.getItem('hj_profile') || 'null'); } catch { return null; }
+}
+
+function openProfModal() {
+  const user    = getUser();
+  const profile = getProfile();
+  document.getElementById('prof-name-input').value  = profile?.name  || user?.nickname || '';
+  document.getElementById('prof-phone-input').value = profile?.phone || localStorage.getItem('hj_phone') || '';
+  document.getElementById('prof-avatar-input').value = profile?.avatar_url || '';
+  document.getElementById('prof-bio-input').value = profile?.bio || '';
+  document.getElementById('prof-modal').classList.add('on');
+}
+
+function closeProfModal(e) {
+  if (e.target === document.getElementById('prof-modal'))
+    document.getElementById('prof-modal').classList.remove('on');
+}
+
+async function saveProfile() {
+  const name  = document.getElementById('prof-name-input').value.trim();
+  const phone = document.getElementById('prof-phone-input').value.trim();
+  const avatar_url = document.getElementById('prof-avatar-input').value.trim();
+  const bio = document.getElementById('prof-bio-input').value.trim();
+  if (!name) { toast('이름을 입력해주세요'); return; }
+  if (name.length < 1 || name.length > 20) { toast('닉네임은 1~20자예요'); return; }
+
+  // Optimistic local update
+  localStorage.setItem('hj_profile', JSON.stringify({ name, phone, avatar_url, bio }));
+  if (phone) localStorage.setItem('hj_phone', phone);
+
+  const user = getUser();
+  if (user) {
+    const nextUser = { ...user, nickname: name, phone: phone || user.phone || '' };
+    localStorage.setItem('hj_user', JSON.stringify(nextUser));
+    renderUserGreeting();
+  }
+
+  document.getElementById('prof-modal').classList.remove('on');
+  renderMyPage();
+  toast('저장 중...');
+
+  if (!user?.id) {
+    toast('프로필이 저장됐어요');
+    return;
+  }
+
+  try {
+    // 1) New API: nickname write-through
+    const nickRes = await fetch(`${API}/profile/nickname`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: String(user.id), nickname: name })
+    });
+    const nickJson = await nickRes.json().catch(() => null);
+    if (!nickRes.ok || !nickJson?.ok) throw new Error(nickJson?.message || nickJson?.error || '닉네임 저장 실패');
+
+    // 2) Optional phone save (legacy endpoint compatibility)
+    if (phone) {
+      try {
+        await fetch(`${API}/profile/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: String(user.id), phone })
+        });
+      } catch {}
+    }
+
+    // 3) Re-sync from server canonical value
+    await syncProfileFromServer();
+    toast('프로필이 저장됐어요');
+  } catch (e) {
+    toast(String(e?.message || '프로필 저장 실패'));
+  }
+}
+function goToLogin() {
+  const prev = document.getElementById('s-' + cur);
+  prev.classList.remove('active');
+  document.getElementById('s-login').classList.add('active');
+  document.getElementById('bnav').style.display = 'none';
+  document.getElementById('fab').style.display  = 'none';
+  cur = 'login';
+}
+
+
+function closeExitModal(e) {
+  const modal = document.getElementById('exit-modal');
+  if (!modal) return;
+  if (e && e.target !== modal) return;
+  modal.classList.remove('on');
+}
+
+function confirmExitApp() {
+  closeExitModal();
+  try { window.Capacitor?.Plugins?.App?.exitApp?.(); } catch (_) {}
+}
+
+function handleRootBackPress() {
+  _backPressCount += 1;
+  if (_backPressCount === 1) {
+    toast('한번 더 뒤로가면 탭이 꺼져요');
+    if (_backPressTimer) clearTimeout(_backPressTimer);
+    _backPressTimer = setTimeout(() => { _backPressCount = 0; }, 1800);
+    return;
+  }
+
+  _backPressCount = 0;
+  if (_backPressTimer) { clearTimeout(_backPressTimer); _backPressTimer = null; }
+
+  try {
+    window.Capacitor?.Plugins?.App?.exitApp?.();
+    return;
+  } catch (_) {}
+  try {
+    window.navigator?.app?.exitApp?.();
+    return;
+  } catch (_) {}
+  try {
+    window.close();
+  } catch (_) {}
+}
+
+function doLogout() {
+  if (confirm('로그아웃 하시겠어요?')) {
+    localStorage.removeItem('hj_user');
+    renderUserGreeting();
+    renderMyPage();
+    toast('로그아웃됐어요');
+    goToLogin();
+  }
+}
+
+/* ───── UTILS ───── */
+function openKakao() { window.open('https://open.kakao.com/o/sjXC3jmi','_blank'); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+let _tt;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(_tt); _tt = setTimeout(()=>el.classList.remove('on'), 2600);
+}
+
+/* ───── INIT ───── */
+document.addEventListener('DOMContentLoaded', () => {
+  const hasUser = !!localStorage.getItem('hj_user');
+  if (hasUser) {
+    goToHome();
+  } else {
+    const prev = document.getElementById('s-' + cur);
+    prev?.classList.remove('active');
+    document.getElementById('s-login').classList.add('active');
+    cur = 'login';
+  }
+
+  if (window.Capacitor) {
+    const App = window.Capacitor.Plugins?.App;
+    if (App) {
+      App.addListener('backButton', () => {
+        if (document.getElementById('prof-modal').classList.contains('on')) {
+          document.getElementById('prof-modal').classList.remove('on');
+        } else if (document.getElementById('com-post-menu-modal')?.classList.contains('on')) {
+          closeCommunityPostMenu();
+        } else if (document.getElementById('com-pick-modal')?.classList.contains('on')) {
+          closeCommunityPostPicker();
+        } else if (cur === 'com' && document.getElementById('com-drawer')?.classList.contains('on')) {
+          closeCommunityDrawer();
+        } else if (document.getElementById('my-activity-modal')?.classList.contains('on')) {
+          closeMyActivityModal();
+        } else if (document.getElementById('exit-modal')?.classList.contains('on')) {
+          document.getElementById('exit-modal').classList.remove('on');
+        } else if (document.getElementById('login-modal').classList.contains('on')) {
+          document.getElementById('login-modal').classList.remove('on');
+        } else if (hist.length > 0) {
+          goBack();
+        } else {
+          handleRootBackPress();
+        }
+      });
+      // 카카오 OAuth 딥링크 처리: haejo://auth?user=base64
+      App.addListener('appUrlOpen', (data) => {
+        const url = data.url || '';
+        console.log('[KAKAO] appUrlOpen:', url);
+        setAuthDebug('app_url_open', { url });
+        try {
+          const Browser = window.Capacitor?.Plugins?.Browser;
+          Browser?.close?.();
+        } catch (_) {}
+        if (url.startsWith('haejo://auth?')) {
+          const qs = url.replace('haejo://auth?', '');
+          const params = new URLSearchParams(qs);
+          const userB64 = params.get('user');
+          const errCode = params.get('error');
+          if (userB64) {
+            try {
+              const user = normalizeAuthUser(decodeBase64Json(userB64));
+              localStorage.setItem('hj_user', JSON.stringify(user));
+              setAuthDebug('login_success', { userId: user?.id || '' });
+              goToHome();
+              setTimeout(() => toast(`${user.nickname}님, 환영해요!`), 300);
+            } catch(e) {
+              setAuthDebug('login_decode_fail', { message: String(e?.message || e) });
+              toast('로그인 정보를 처리할 수 없어요 (앱 로그 확인)');
+            }
+          } else {
+            if (!errCode && params.get('code')) {
+              setAuthDebug('code_only_received', { code: params.get('code') });
+              toast('로그인 코드 수신됨: 서버 처리 확인이 필요해요');
+            } else {
+              setAuthDebug('login_error', { error: errCode || 'unknown' });
+              toast(errCode === 'cancelled' ? '로그인이 취소됐어요' : '로그인 오류가 발생했어요');
+            }
+          }
+        }
+      });
+    }
+
+    // StatusBar: 다크 네이비 배경 + 흰 아이콘
+    const StatusBar = window.Capacitor.Plugins?.StatusBar;
+    if (StatusBar) {
+      StatusBar.setBackgroundColor({ color: '#1B3A6B' });
+      StatusBar.setStyle({ style: 'LIGHT' });
+    }
+  }
+
+  // 앱이 켜져있는 동안 요청 상태를 주기적으로 동기화해서 즉시 알림
+  setInterval(() => syncReqStatuses(), 7000);
+  setInterval(() => { if (cur === 'track') renderTrackScreen(); }, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncReqStatuses(true);
+  });
+
+  const comInput = document.getElementById('comc-input');
+  if (comInput) {
+    comInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        submitCommunityComment();
+      }
+    });
+
+    comInput.addEventListener('focus', () => {
+      _commentFocusLock = true;
+      keepCommentPostVisible();
+      setTimeout(keepCommentPostVisible, 80);
+      setTimeout(keepCommentPostVisible, 220);
+    });
+
+    comInput.addEventListener('blur', () => {
+      _commentFocusLock = false;
+    });
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      if (_commentFocusLock) keepCommentPostVisible();
+    });
+  }
+});
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
