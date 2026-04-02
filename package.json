@@ -1,6 +1,6 @@
 {
   "name": "daeshinman-mobile-app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "scripts": {
     "dev:web": "python -m http.server 3000 --directory www",
